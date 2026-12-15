@@ -45,3 +45,5 @@ every mutation; use the current execution record for remaining task status.
 
 See [ADR 0001](docs/adr/0001-persistent-pr-bases.md) for the approved decision,
 owner configuration, verification and recovery from closed PR #2.
+Use the [GitHub contribution procedure](docs/contributing/github-workflow.md)
+for task/PR templates, readiness checks, labels, milestones and review evidence.

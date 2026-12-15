@@ -1,8 +1,9 @@
 # Epic 1 execution record
 
 The bootstrap and selected Cloud identity path are accepted after human merges
-of PR #1 and #35 (issues #9 and #3). The other 30 tasks remain open; creating an
-issue does not complete its acceptance criteria. The six [GitHub
+of PR #1 and #35 (issues #9 and #3). Core documentation templates are accepted
+after human-merged PR #37 (issue #7). The other 29 tasks remain open; creating
+an issue does not complete its acceptance criteria. The six [GitHub
 milestones](https://github.com/levibroeksma/dungeon-mastery/milestones) map to
 M01–M06. No due dates, release versions, infrastructure or product scope added.
 
@@ -38,10 +39,11 @@ M01–M06. No due dates, release versions, infrastructure or product scope added
    main rules require PRs, Project identity from GitHub Actions and strict
    up-to-date branches. Deletion and force pushes are blocked on the integration
    refs. Auto-merge remains off; develop does not yet exist.
-3. The next eligible tasks are backend boundaries (#4), frontend architecture
-   (#5) and core documentation templates (#7). These are independent and may
-   have separate PRs from current main. Standards (#6) waits for #4/#5's human
-   merges; the remaining repository-policy work (#8) also waits for #7.
+3. PR #37 completed the core documentation templates (#7). Backend boundaries
+   (#4) and frontend architecture (#5) remain eligible independent tasks. The
+   repository-policy implementation (#8) is prepared for review in the current
+   task; its prerequisite templates are now accepted. Standards (#6) still
+   waits for #4/#5's human merges. All task PRs target current main directly.
 
 All PR bases remain persistent. Dependent implementation waits for prerequisite
 human merges. The bootstrap-preparation part of M01-01 preceded M01-07; the later
@@ -72,8 +74,9 @@ the settings; the agent did not broaden credentials or perform admin mutations.
 No destructive protection test was performed. Strict CI configuration is
 verified; deliberate stale/failed-PR merge attempts were not needed or made.
 
-E01-M01-06 remains open for its templates, conventions and remaining acceptance
-criteria. GitHub does not allow author self-approval; configured approval count
+E01-M01-06 remains open pending human review/merge of its templates and
+contribution procedure. Its acceptance evidence is recorded in
+[the task specification](../specifications/e01-m01-06.md). GitHub does not allow author self-approval; configured approval count
 is zero and the owner retains human review and the final merge action. This
 setup does not prove a separate person's approval and does not permit agent
 merges. Develop protection is configured by name and must be rechecked when
@@ -94,8 +97,8 @@ and no dashboards, full IaC, permanent staging or product features.
 | [E01-M01-02](https://github.com/levibroeksma/dungeon-mastery/issues/4) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-03](https://github.com/levibroeksma/dungeon-mastery/issues/5) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-04](https://github.com/levibroeksma/dungeon-mastery/issues/6) | P0 | [#4](https://github.com/levibroeksma/dungeon-mastery/issues/4), [#5](https://github.com/levibroeksma/dungeon-mastery/issues/5) | Not started; prerequisites first |
-| [E01-M01-05](https://github.com/levibroeksma/dungeon-mastery/issues/7) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
-| [E01-M01-06](https://github.com/levibroeksma/dungeon-mastery/issues/8) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Protection verified; remaining policy waits for prerequisites |
+| [E01-M01-05](https://github.com/levibroeksma/dungeon-mastery/issues/7) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Accepted; human-merged in PR #37 |
+| [E01-M01-06](https://github.com/levibroeksma/dungeon-mastery/issues/8) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Implementation prepared; human review/merge pending |
 | [E01-M01-07](https://github.com/levibroeksma/dungeon-mastery/issues/9) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Accepted selected Cloud path; merged in PR #1 |
 | [E01-M02-01](https://github.com/levibroeksma/dungeon-mastery/issues/10) | P0 | [#6](https://github.com/levibroeksma/dungeon-mastery/issues/6), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Not started; prerequisites first |
 | [E01-M02-02](https://github.com/levibroeksma/dungeon-mastery/issues/11) | P0 | [#10](https://github.com/levibroeksma/dungeon-mastery/issues/10), [#20](https://github.com/levibroeksma/dungeon-mastery/issues/20) | Not started; prerequisites first |

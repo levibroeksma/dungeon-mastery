@@ -1,8 +1,8 @@
 # ADR 0001 — Persistent PR bases and automatic work-branch deletion
 
-Status: accepted by the owner on 2026-12-15. Automatic head deletion and the
-persistent-branch ruleset and strict up-to-date flag are now verified. Selecting
-the required CI check remains outstanding. A decision alone does not apply settings.
+Status: accepted and configured by the owner on 2026-12-15. Automatic head
+deletion, persistent-branch protection, strict freshness and the required CI
+check are verified. PR #35's human merge also demonstrated work-head cleanup.
 
 ## Context
 
@@ -106,17 +106,19 @@ Read-only inspection of ruleset `protected-branches` (29597283) confirms:
 - Repository `delete_branch_on_merge` is now true; auto-merge remains false.
 - `main` is reported protected; the work head is unprotected; `develop` does not
   yet exist. Its name is already covered by the saved ruleset.
-- A later save added `required_status_checks` with
-  `strict_required_status_checks_policy: true`. Its `required_status_checks`
-  list is still empty. The up-to-date flag is saved, but no CI check is selected
-  as required. Finish step 5 by selecting Project identity; verify the nonempty
-  saved list and effective `main` rules. Do not equate an enabled checkbox with
-  an enforced named CI check.
+- The saved `required_status_checks` rule has
+  `strict_required_status_checks_policy: true` and a nonempty check list:
+  `context: Project identity`, `integration_id: 15368` (GitHub Actions).
+  The effective rules for `main` contain the same strict rule and named check.
+  This supersedes the earlier partial save with an empty required-check list.
 
-The saved configuration validates deletion/force-push/PR protection without
-destructive testing. Actual post-merge automatic cleanup still needs observation
-on the next ordinary human merge. No administrative setting was changed by the
-agent. This follow-up supersedes the earlier "false" head-deletion observation.
+The saved configuration validates deletion/force-push/PR/check protection without
+destructive testing. The owner merged PR #35 into `main` as commit
+`1694e7e1033d7b3bce90d52a526ebaacefe4234e`. Its work head
+`foundation/e01-m01-01-bootstrap` is absent, `main` remains protected, and no other
+work heads remain. This is post-merge cleanup evidence; no throwaway merge or
+destructive protection test was used. No administrative setting was changed by
+the agent. This follow-up supersedes the earlier incomplete observations.
 
 ## Recovery and consequences
 
@@ -125,8 +127,9 @@ branch of a closed pull request." Preserve that PR as incident history and
 open a replacement bootstrap PR from the surviving head to `main`. Review its
 diff and rerun checks. Do not recreate the deleted identity branch just to keep
 the old stacked arrangement alive. No lost work and no autonomous merge.
-The surviving bootstrap head is now reviewed in
-[replacement PR #35](https://github.com/levibroeksma/dungeon-mastery/pull/35) to `main`.
+The bootstrap was human-reviewed and merged in
+[replacement PR #35](https://github.com/levibroeksma/dungeon-mastery/pull/35) to `main`;
+its temporary head was then automatically deleted.
 
 This favors a short review dependency queue over stacked reviews. The tradeoff
 is waiting for prerequisite merges; cleanup no longer needs coordinated manual

@@ -1,0 +1,92 @@
+# GitHub contribution procedure
+
+Scope: E01-M01-06, under [AGENTS.md](../../AGENTS.md) and
+[ADR 0001](../adr/0001-persistent-pr-bases.md). This procedure applies the accepted
+branch decision; it does not change release grouping or activate infrastructure.
+
+## Before work and every mutation
+
+Read the selected task, current specification and approved scope notes. Check
+existing issues/PRs to avoid duplicate work. Prerequisite implementations must
+have been human-merged into the persistent base before dependent implementation.
+Preserve other work and do not switch a shared GitHub account.
+
+Follow [identity setup](../../tooling/identity.md), then run
+`python3 tooling/verify-identity.py` before each commit, push or GitHub mutation.
+The actor is levibroeksma, with its repository-local author/committer, verified
+commit email and exact HTTPS origin. For connector operations, verify that
+connection separately. On missing, wrong or unverifiable credentials, stop;
+never fall back to another identity or bypass a hook.
+
+## Branches and readiness
+
+- Use a short-lived `<type>/<task-id>-<purpose>` branch (`docs`, `chore`, `fix`
+  or `test` as appropriate); for example `docs/e01-m01-06-github-policy`.
+- Start from current `main` during this foundation stage. Normal work targets
+  `develop` only after it is introduced and its protection is verified; accepted
+  release PRs target `main`. Do not create develop merely to open the next PR.
+- Never target another work branch. Independent PRs may share a persistent base;
+  dependent implementation waits for prerequisite human merges.
+- Before review readiness, recheck the actual base, prerequisite ancestry,
+  scoped diff, exact commit identities, zero commits behind the target and all
+  required checks. A check that passed before a head/base change is not proof
+  for the current branch. Fetch and recheck if the target advances.
+- Leave branch refreshes to the agent: rebase with the verified project identity.
+  A web Update branch merge can use GitHub/web-flow committer metadata, which
+  correctly fails the identity gate (as observed in PR #37). Never relax the
+  identity rule to hide this. If rewriting the owned work head is necessary,
+  verify its remote SHA and use an explicit force-with-lease. Never force-push
+  main/develop or overwrite another contributor's changes.
+
+## Issues, labels and milestones
+
+Use the [foundation-task issue template](../../.github/ISSUE_TEMPLATE/foundation-task.md)
+for a bounded task and the [core specification template](../templates/specification.md)
+for acceptance details. Link their common task ID and the actual prerequisite PRs.
+
+The existing labels are `epic:01`, `priority:P0` / `priority:P1` and
+`milestone:m01` through `milestone:m06`. Use the matching actual GitHub milestone:
+
+| Milestone | Group |
+| --- | --- |
+| E01-M01 | Repository & Architecture |
+| E01-M02 | Agentic Development |
+| E01-M03 | Quality & Testing |
+| E01-M04 | Supply Chain Security |
+| E01-M05 | Infrastructure & Deployment |
+| E01-M06 | Release Management |
+
+Use an applicable existing scope/category label, such as `documentation` for a
+docs-only task. Introduce another scope label only when it is actually needed;
+do not create an unused taxonomy. Milestone membership does not prove a change
+was accepted or define a production version. Detailed release grouping and
+version derivation remain E01-M06-01/02; no deadline/tag/deploy is implied.
+
+## PR evidence and human merge
+
+Complete the [PR template](../../.github/pull_request_template.md): spec/scope,
+verification, prerequisites/dependencies, migrations, security/cost, flags,
+current branch readiness and review evidence. For inapplicable impacts write
+"None" rather than leaving an ambiguity. Do not fabricate test output or review.
+New direct/transitive packages wait for the pre-install dependency gate. This
+policy introduces no dependency, migration, flag or deployment itself.
+
+Use the smallest relevant tests/assertions and retain actual results. Review
+correctness, scope, boundary/security implications and costs; keep unrelated
+findings separate. The owner performs final review and merge. Approval count is
+zero because this project uses the same account for agent-authored PRs and the
+owner; GitHub cannot mechanically distinguish those two roles or accept a
+self-approval. Do not mark human review complete based on the account name.
+
+Required Project identity, strict up-to-date branches, PRs, no bypass actors,
+and deletion/force-push protections are verified in the effective main rules.
+See ADR 0001 for settings/evidence. Later CI gates become required only when
+implemented. Never enable auto-merge, push directly to integration branches or
+override a failed check. Templates are authoring guidance, not a completeness
+validator. The agent's ordinary credential must not gain administration rights.
+
+After a human merge, confirm the PR is merged, the work head was removed and
+the persistent base remains. Automatic head deletion is enabled. Only then
+record task acceptance/closure if its criteria have evidence; do not complete
+the milestone or epic merely because one PR merged. Revalidate settings when
+the environment, credential, ruleset or persistent branch setup changes.

@@ -1,0 +1,52 @@
+name: Project identity
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  identity:
+    name: Project identity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Verify actor and every PR commit without checking out PR code
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          def require(value):
+              if not value:
+                  raise SystemExit('BLOCKED: PR identity verification failed')
+          require(os.environ.get('GITHUB_ACTOR') == 'levibroeksma')
+          require(os.environ.get('GITHUB_REPOSITORY') == 'levibroeksma/dungeon-mastery')
+          number = os.environ.get('PR_NUMBER', '')
+          require(number.isdecimal())
+          result = subprocess.run([
+              'gh', 'api', '--hostname', 'github.com',
+              f'repos/levibroeksma/dungeon-mastery/pulls/{number}/commits',
+              '--paginate', '--slurp'], capture_output=True, text=True, timeout=120)
+          require(result.returncode == 0)
+          try:
+              pages = json.loads(result.stdout)
+              require(isinstance(pages, list) and bool(pages))
+              count = 0
+              for page in pages:
+                  require(isinstance(page, list))
+                  for item in page:
+                      for role in ('author', 'committer'):
+                          require(item[role]['login'] == 'levibroeksma')
+                          require(item[role]['id'] == 48326596)
+                          require(item['commit'][role]['name'] == 'Levi')
+                          require(item['commit'][role]['email'] ==
+                                  '48326596+levibroeksma@users.noreply.github.com')
+                      count += 1
+              require(count > 0)
+          except (ValueError, KeyError, TypeError):
+              require(False)
+          print('PASS: initiating actor and all PR commit identities')
+          PY

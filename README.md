@@ -54,10 +54,13 @@ Live identity verification is deliberately separate and requires GitHub access.
 
 ## Next dependencies
 
-E01-M01-07 has live Cloud identity evidence and local/CI checks; least-privilege
-credential evidence and branch-protection access remain open. E01-M01-01 imports
+E01-M01-07 has live Cloud identity, credential-scope evidence and local/CI checks;
+branch-protection setup needs owner access under E01-M01-06. E01-M01-01 imports
 the supplied bootstrap while preserving the original AGENTS.md. Both require
 human review and merge. Subsequent architecture, standards and dependency-policy
 tasks follow the [Epic 1 plan](docs/planning/dnd-dm-tool-epic-01-development-foundation.md).
 The dependency gate must exist before any framework/tooling package installation.
 No autonomous merges or automatic deployments.
+
+See [current execution status](docs/planning/epic-01-execution.md) for all 32
+GitHub issues, the review order and the concrete owner action.

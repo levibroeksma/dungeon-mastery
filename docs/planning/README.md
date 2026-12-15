@@ -16,6 +16,7 @@ owner-supplied `dnd-dm-tool-bootstrap.zip` (SHA-256
 Their descriptions of a repository without commits/issues are historical.
 Current execution evidence belongs in task specifications and PRs. Do not mark
 snapshot checkboxes complete merely because files were imported.
+See [the execution record](epic-01-execution.md) for current issues and blockers.
 
 ## Public-content review
 
@@ -26,10 +27,13 @@ contains comments only. No licensed D&D content has been imported.
 
 Public copies replace the unrelated default desktop account name with
 `<default-desktop-account>` and generalize the owner's existing startup-account
-and subscription references. Actual plan limits, secret values, credential
-grants and private account setup stay outside the repository. The original
+and subscription references. Actual plan limits, secret values and private
+account setup stay outside the repository. Non-secret grant categories and
+their verified limitations are recorded in the execution record. The original
 archive and its alternative AGENTS.md are not committed; the repository's
 existing AGENTS.md remains byte-for-byte unchanged in this import.
+Markdown hard breaks use backslashes instead of trailing whitespace; their
+rendered meaning is preserved.
 
 ## Scope decisions that apply now
 

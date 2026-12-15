@@ -12,3 +12,17 @@ The project blueprint and epic roadmaps are preserved as reference snapshots. Th
 - Epic 8: successful validation within own campaign is sufficient; a second pilot is optional.
 
 Account credentials: E01-M01-07 is a mandatory P0 prerequisite before the first commit or GitHub project mutation. Repository naming, exact verified commit identity and cloud credential availability remain to be confirmed.
+
+## Approved branch lifecycle decision — 2026-12-15
+
+PRs target persistent integration branches only: `main` during bootstrap,
+`develop` for normal work once introduced/protected, and `main` for releases.
+No temporary work branch may be a PR base; dependent implementation waits for
+the prerequisite's human merge. Enable automatic deletion of merged work heads
+and protect persistent `main`/`develop` from deletion. Owner review and merge
+remain mandatory; automatic cleanup does not authorize auto-merge.
+
+[ADR 0001](../adr/0001-persistent-pr-bases.md) is the authoritative procedure,
+including owner settings, verified state and recovery of the bootstrap review.
+It supersedes earlier instructions to stack PR #2 on PR #1's temporary branch
+and retarget it after merge. No extra integration branch or service is added.

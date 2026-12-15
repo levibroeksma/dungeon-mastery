@@ -19,7 +19,8 @@ M01–M06. No due dates, release versions, infrastructure or product scope added
 - 18 local identity/workflow tests pass. A fresh local clone passes the offline
   bootstrap check and the same suite. Real API verification and separate
   read-only GitHub identity workflow runs passed for both initial PR commits.
-- The original AGENTS.md is unchanged. Public planning copies omit unrelated
+- The original AGENTS.md instructions are preserved verbatim, with the owner's
+  later branch-policy section appended. Public planning copies omit unrelated
   account/setup information. No dependencies installed or features implemented.
 - Existing tools used: Git 2.56.1, Python 3.12.14, GitHub CLI 2.46.0 and POSIX
   shell. GitHub-hosted CI provides its own Python/CLI; successful workflow runs
@@ -28,12 +29,17 @@ M01–M06. No due dates, release versions, infrastructure or product scope added
 
 ## Human review gate
 
-1. Review [PR #1](https://github.com/levibroeksma/dungeon-mastery/pull/1) for the
-   identity guard and its documented limits, then merge manually if accepted.
-2. Retarget [PR #2](https://github.com/levibroeksma/dungeon-mastery/pull/2) from the
-   identity branch to main after PR #1 lands; review the bootstrap import and
-   merge manually if accepted. Recheck CI after retargeting.
-3. Accept the initial task evidence before starting dependent implementation.
+1. [PR #1](https://github.com/levibroeksma/dungeon-mastery/pull/1) was human-merged.
+   The owner then deleted its temporary branch. The stacked
+   [PR #2](https://github.com/levibroeksma/dungeon-mastery/pull/2) closed unmerged;
+   its bootstrap changes and work branch survive. GitHub rejected retargeting
+   that closed PR, so its replacement must target persistent `main` directly.
+2. Review and manually merge the replacement bootstrap PR after its diff and
+   CI checks pass. Do not recreate the deleted identity branch. The old
+   retarget-after-merge instructions are withdrawn.
+3. Configure and verify automatic work-branch deletion and persistent branch
+   protection under [ADR 0001](../adr/0001-persistent-pr-bases.md) before resuming
+   regular dependent work. Accept the initial task evidence first.
    The next tasks are backend boundaries (#4), frontend architecture (#5) and
    core documentation templates (#7); then standards (#6) and repository policy
    (#8). Follow the explicit prerequisites below, not milestone numbering alone.
@@ -42,6 +48,8 @@ No agent merge or auto-merge is enabled. Until the initial review gate is met,
 regular dependent implementation remains open. The bootstrap-preparation part
 of M01-01 preceded M01-07; the later bootstrap import/merge is a separate step,
 so that identity validation does not depend on a commit it is meant to guard.
+All future PR bases are persistent. Dependent implementation waits for the
+prerequisite's human merge; it does not create another stacked PR.
 
 ## Owner action for repository policy (M01-06)
 
@@ -49,6 +57,13 @@ Reads of branch protection for main/develop returned HTTP 403, `Resource not
 accessible by integration`. No rulesets were returned. This does not prove that
 branch protection is absent; its configuration remains unverified. Auto-merge
 was reported disabled. No protection settings or main/develop refs were changed.
+
+At incident inspection `delete_branch_on_merge` was false. The owner must enable
+**Automatically delete head branches** in repository Settings → General and
+verify persistent `main`/`develop` deletion protection. This is separate from
+auto-merge, which remains disabled. ADR 0001 contains the full setup and
+verification checklist. Administrative settings have not been changed by the
+agent and are not claimed enforced.
 
 With repository-admin access, inspect [branch settings](https://github.com/levibroeksma/dungeon-mastery/settings/branches).
 M01-06 must prepare and validate rules requiring PRs and the Project identity
@@ -74,13 +89,13 @@ and no dashboards, full IaC, permanent staging or product features.
 
 | Task / issue | Priority | Prerequisites | Current status |
 | --- | --- | --- | --- |
-| [E01-M01-01](https://github.com/levibroeksma/dungeon-mastery/issues/3) | P0 | — | Prepared in PR #2; review/merge open |
+| [E01-M01-01](https://github.com/levibroeksma/dungeon-mastery/issues/3) | P0 | — | PR #2 closed unmerged; replacement to main awaits review |
 | [E01-M01-02](https://github.com/levibroeksma/dungeon-mastery/issues/4) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-03](https://github.com/levibroeksma/dungeon-mastery/issues/5) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-04](https://github.com/levibroeksma/dungeon-mastery/issues/6) | P0 | [#4](https://github.com/levibroeksma/dungeon-mastery/issues/4), [#5](https://github.com/levibroeksma/dungeon-mastery/issues/5) | Not started; prerequisites first |
 | [E01-M01-05](https://github.com/levibroeksma/dungeon-mastery/issues/7) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-06](https://github.com/levibroeksma/dungeon-mastery/issues/8) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Not started; admin configuration blocked |
-| [E01-M01-07](https://github.com/levibroeksma/dungeon-mastery/issues/9) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Cloud validated in PR #1; review/merge open |
+| [E01-M01-07](https://github.com/levibroeksma/dungeon-mastery/issues/9) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Cloud validated; implementation merged in PR #1 |
 | [E01-M02-01](https://github.com/levibroeksma/dungeon-mastery/issues/10) | P0 | [#6](https://github.com/levibroeksma/dungeon-mastery/issues/6), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Not started; prerequisites first |
 | [E01-M02-02](https://github.com/levibroeksma/dungeon-mastery/issues/11) | P0 | [#10](https://github.com/levibroeksma/dungeon-mastery/issues/10), [#20](https://github.com/levibroeksma/dungeon-mastery/issues/20) | Not started; prerequisites first |
 | [E01-M02-03](https://github.com/levibroeksma/dungeon-mastery/issues/12) | P0 | [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#10](https://github.com/levibroeksma/dungeon-mastery/issues/10), [#11](https://github.com/levibroeksma/dungeon-mastery/issues/11) | Not started; prerequisites first |

@@ -22,3 +22,22 @@ The next task is E01-M01-07 (project-specific GitHub identity and credential man
 - Do not publish private planning material or credentials. Review the supplied bootstrap for public-repository suitability before committing it.
 
 Follow the approved roadmap and task dependencies. Do not start product implementation before the relevant foundation is complete.
+
+## Approved branch lifecycle decision — 2026-12-15
+
+E01-M01-07's Cloud identity guard was merged in PR #1. Revalidate identity before
+every mutation; use the current execution record for remaining task status.
+
+- PR bases must be persistent: `main` during bootstrap, `develop` for normal work
+  once introduced and protected, and `main` for accepted releases. Never target a
+  temporary work branch or create stacked PR bases.
+- Dependent implementation waits for its prerequisite's human merge, then starts
+  from the updated persistent base. Check the base, prerequisite and scoped diff
+  before opening each PR.
+- Enable automatic deletion of merged work branches. Preserve and protect `main`
+  and `develop` against deletion, including when `develop` is a release PR head.
+- Automatic cleanup does not permit automatic merging. Owner review/merge remains
+  mandatory. Settings require owner verification; do not claim they are applied.
+
+See [ADR 0001](docs/adr/0001-persistent-pr-bases.md) for the approved decision,
+owner configuration, verification and recovery from closed PR #2.

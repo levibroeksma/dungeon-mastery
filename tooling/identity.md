@@ -34,3 +34,9 @@ The API endpoint `/user/emails` must be available to the isolated project
 credential. If verification fails or the token expires, stop. Do not broaden
 credentials automatically. See [the specification](../docs/specifications/e01-m01-07.md)
 for acceptance limits, especially least privilege and branch protection.
+
+Before opening a PR, verify its persistent base and prerequisite merge under
+[ADR 0001](../docs/adr/0001-persistent-pr-bases.md). Never target a temporary work
+branch. GitHub deletes merged work heads automatically once the owner enables
+that setting; `main`/`develop` persist. Identity checks do not prove that branch
+protection or automatic deletion is configured.

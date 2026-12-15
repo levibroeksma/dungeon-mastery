@@ -6,6 +6,8 @@
 
 ## Werkwijze
 
+- Latere goedgekeurde branchbeslissing: PRs richten zich uitsluitend op permanente `main`/`develop`, nooit op een werkbranch. Afhankelijk werk wacht op prerequisite-merges. Gemergede werkbranches automatisch verwijderen, permanente bases beschermen; menselijke merges blijven verplicht. Zie [ADR 0001](../adr/0001-persistent-pr-bases.md).
+
 - Eerst de volledige roadmap op globaal taakniveau vastleggen. Later per epic/milestone specificaties, acceptatiecriteria, tests, afhankelijkheden en concrete PR's uitwerken.
 - De taak-ID's zijn voorlopige referenties. Een taak kan meerdere kleine PR's vereisen (database, backend, frontend); iedere PR houdt het bestaande systeem werkend. Bundel samenhangende PR's in GitHub-milestones; definitieve releaseversie pas op main.
 - Tenzij anders aangegeven zijn taken Must Have of noodzakelijke ondersteuning daarvan. Could Haves zijn optioneel en blokkeren 1.0.0 niet.

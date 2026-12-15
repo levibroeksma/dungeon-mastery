@@ -84,6 +84,8 @@ Elke issue bevat doel, scope, afhankelijkheden, acceptatiecriteria en bewijs. Ee
 **Scope:** issue/PR-templates, branchconventies, labels, milestoneconventie, bescherming van develop/main met verplichte checks, menselijke merge en minimale agentrechten.
 - [ ] PR-template bevat spec, scope, tests, dependencies, migratie-impact, security, kosten, feature flags en reviewbewijs.
 - [ ] Repositorybeleid laat geen ongeautoriseerde automatische merge of directe push toe waar planinstellingen het ondersteunen.
+- [ ] Goedgekeurd vervolg: PR-bases zijn permanent (`main` tijdens bootstrap, daarna `develop` voor regulier werk); geen tijdelijke werkbranch als base. Afhankelijk werk wacht op menselijke merge van prerequisites; zie [ADR 0001](../adr/0001-persistent-pr-bases.md).
+- [ ] `delete_branch_on_merge` is ingeschakeld voor gemergede werkbranches; permanente `main`/`develop` zijn beschermd tegen verwijderen. Instellingen en gedrag aantonen; geen auto-merge.
 - [ ] Als repository/abonnement bescherming niet technisch toelaat, documenteer blokkade; niet stilzwijgend als afgedwongen markeren.
 **Bewijs:** templates en configuratie-/gedragscontrole na repositorycreatie. Beschermingsinstellingen zijn een eigenaarsactie indien rechten ontbreken.
 
@@ -309,6 +311,7 @@ Gevalideerde Worker→Postgres-verbinding, reproduceerbare omgevingen, selectiev
 - [ ] Definieer wat een milestone gereed maakt, wanneer release-PR opent en hoe meerdere scope-PR's worden gebundeld.
 - [ ] Onvolledige feature of milestone kan niet onbedoeld in productie komen.
 - [ ] Bij overlappende milestones expliciet bepalen welke commits een release bevat; geen blind vertrouwen op issue-labels.
+- [ ] Neem de goedgekeurde [branch lifecycle-beslissing](../adr/0001-persistent-pr-bases.md) over: permanente PR-bases, sequentiële prerequisites en automatische verwijdering van gemergede werkbranches. `develop` blijft bestaan na een release-PR naar `main`; geen stacked PR-bases.
 **Bewijs:** ADR en voorbeeldscenario met drie PR's.
 
 ### E01-M06-02 — Automatische versioning en release notes

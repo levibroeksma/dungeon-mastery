@@ -222,6 +222,13 @@ Er zijn dus maximaal twee beoogde permanente Neon-branches voor deze applicatie.
 
 ### 6.2 Releaseproces
 
+**Goedgekeurd vervolg — 2026-12-15:** [ADR 0001](../adr/0001-persistent-pr-bases.md)
+legt permanente PR-bases vast: `main` tijdens bootstrap, daarna `develop` voor
+regulier werk en `main` voor releases. Geen tijdelijke werkbranch als PR-base;
+afhankelijk werk wacht op menselijke prerequisite-merges. Gemergede werkbranches
+worden automatisch verwijderd, terwijl `main`/`develop` tegen verwijderen zijn
+beschermd. Instellingen door de eigenaar toepassen en verifiëren; geen auto-merge.
+
 - Epic organiseert ontwikkeldoelen; feature/story specificeert gedrag; task beschrijft afgebakend werk; PR bevat de concrete wijziging. GitHub Milestone groepeert PR's/issues voor één functionele release-eenheid.
 - Een feature kan afzonderlijke database-, backend- en frontend-PR's hebben. Iedere PR houdt het bestaande systeem werkend; gebruik backwards-compatible contracten en migraties, feature flags indien nodig.
 - Featurebranches → developmentbranch na eigen review → test/acceptatie van volledige milestone in afgeschermde deployed development → menselijke finale merge naar main → definitieve versie en productie-release wanneer van toepassing.

@@ -29,6 +29,10 @@ executing PR code, installing dependencies, deploying or creating databases.
 It uses the runner's existing Python and GitHub CLI. A read-only Actions token
 does not identify the human sender; the workflow separately validates
 `github.actor` and GitHub's commit account associations.
+Ordinary committers retain the exact project identity requirement. The proposed
+[ADR 0004 correction](../docs/adr/0004-verified-github-base-integrations.md) adds
+read-only signature and base-parent proof for owner-authored GitHub integrations;
+it does not change this local verifier or authorize another project login.
 
 The API endpoint `/user/emails` must be available to the isolated project
 credential. If verification fails or the token expires, stop. Do not broaden

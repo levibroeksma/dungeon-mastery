@@ -18,35 +18,95 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
-          def require(value):
+          import json, os, re, subprocess
+          REPOSITORY = 'levibroeksma/dungeon-mastery'
+          PREFIX = f'repos/{REPOSITORY}/'
+          def require(value, reason='PR identity verification failed'):
               if not value:
-                  raise SystemExit('BLOCKED: PR identity verification failed')
-          require(os.environ.get('GITHUB_ACTOR') == 'levibroeksma')
-          require(os.environ.get('GITHUB_REPOSITORY') == 'levibroeksma/dungeon-mastery')
-          number = os.environ.get('PR_NUMBER', '')
-          require(number.isdecimal())
-          result = subprocess.run([
-              'gh', 'api', '--hostname', 'github.com',
-              f'repos/levibroeksma/dungeon-mastery/pulls/{number}/commits',
-              '--paginate', '--slurp'], capture_output=True, text=True, timeout=120)
-          require(result.returncode == 0)
+                  raise SystemExit(f'BLOCKED: {reason}')
+          def api(path, paginate=False):
+              args = ['gh', 'api', '--hostname', 'github.com', PREFIX + path]
+              if paginate:
+                  args += ['--paginate', '--slurp']
+              try:
+                  result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+              except (OSError, subprocess.TimeoutExpired):
+                  require(False, 'GitHub proof unavailable')
+              require(result.returncode == 0, 'GitHub proof unavailable')
+              try:
+                  return json.loads(result.stdout)
+              except ValueError:
+                  require(False, 'GitHub proof malformed')
+          def is_sha(value):
+              return isinstance(value, str) and re.fullmatch('[0-9a-f]{40}', value)
+          def person(item, role, login, account_id, name, email):
+              try:
+                  return (item[role]['login'] == login and item[role]['id'] == account_id
+                          and item['commit'][role]['name'] == name
+                          and item['commit'][role]['email'] == email)
+              except (KeyError, TypeError):
+                  return False
+          def project_person(item, role):
+              return person(item, role, 'levibroeksma', 48326596, 'Levi',
+                            '48326596+levibroeksma@users.noreply.github.com')
+          def github_committer(item):
+              return person(item, 'committer', 'web-flow', 19864447,
+                            'GitHub', 'noreply@github.com')
           try:
-              pages = json.loads(result.stdout)
+              require(os.environ.get('GITHUB_ACTOR') == 'levibroeksma', 'workflow actor mismatch')
+              require(os.environ.get('GITHUB_REPOSITORY') == REPOSITORY, 'repository mismatch')
+              number = os.environ.get('PR_NUMBER', '')
+              require(number.isdecimal(), 'PR number invalid')
+              pages = api(f'pulls/{number}/commits', paginate=True)
               require(isinstance(pages, list) and bool(pages))
-              count = 0
+              commits = []
               for page in pages:
                   require(isinstance(page, list))
-                  for item in page:
-                      for role in ('author', 'committer'):
-                          require(item[role]['login'] == 'levibroeksma')
-                          require(item[role]['id'] == 48326596)
-                          require(item['commit'][role]['name'] == 'Levi')
-                          require(item['commit'][role]['email'] ==
-                                  '48326596+levibroeksma@users.noreply.github.com')
-                      count += 1
-              require(count > 0)
-          except (ValueError, KeyError, TypeError):
-              require(False)
-          print('PASS: initiating actor and all PR commit identities')
+                  commits.extend(page)
+              require(bool(commits), 'PR has no commits')
+              shas = [item['sha'] for item in commits]
+              require(all(is_sha(sha) for sha in shas) and len(set(shas)) == len(shas),
+                      'commit identifiers invalid')
+              base_tip = None
+              integrations = 0
+              for item in commits:
+                  require(project_person(item, 'author'), 'commit author mismatch')
+                  if project_person(item, 'committer'):
+                      continue
+                  require(github_committer(item), 'commit committer mismatch')
+                  proof = api('commits/' + item['sha'])
+                  require(proof['sha'] == item['sha'] and project_person(proof, 'author')
+                          and github_committer(proof), 'GitHub integration identity mismatch')
+                  verification = proof['commit']['verification']
+                  require(verification['verified'] is True and verification['reason'] == 'valid'
+                          and isinstance(verification['signature'], str) and bool(verification['signature'])
+                          and isinstance(verification['payload'], str) and bool(verification['payload']),
+                          'GitHub integration signature unverified')
+                  parents = proof['parents']
+                  require(isinstance(parents, list) and len(parents) == 2,
+                          'GitHub integration must have two parents')
+                  first, incoming = (parent['sha'] for parent in parents)
+                  require(is_sha(first) and is_sha(incoming) and first != incoming
+                          and first in shas and first != item['sha'],
+                          'GitHub integration does not extend this PR')
+                  if base_tip is None:
+                      pr = api(f'pulls/{number}')
+                      require(pr['number'] == int(number)
+                              and pr['user']['login'] == 'levibroeksma' and pr['user']['id'] == 48326596
+                              and pr['head']['repo']['full_name'] == REPOSITORY
+                              and pr['base']['repo']['full_name'] == REPOSITORY
+                              and pr['head']['sha'] in shas
+                              and pr['base']['ref'] in ('main', 'develop'),
+                              'GitHub integration PR context mismatch')
+                      base_tip = api('git/ref/heads/' + pr['base']['ref'])['object']['sha']
+                      require(is_sha(base_tip), 'current base ref invalid')
+                  ancestry = api(f'compare/{incoming}...{base_tip}')
+                  require(ancestry['status'] in ('ahead', 'identical')
+                          and ancestry['behind_by'] == 0
+                          and ancestry['merge_base_commit']['sha'] == incoming,
+                          'GitHub integration parent is outside the base history')
+                  integrations += 1
+          except (ValueError, KeyError, TypeError, AttributeError):
+              require(False, 'GitHub identity proof malformed')
+          print(f'PASS: project authors/committers; {integrations} verified GitHub base integrations')
           PY

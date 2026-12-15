@@ -11,7 +11,7 @@ submitting an instantiated document for acceptance.
 | [Module README](module-readme.md) | An existing module: responsibility, interface and verified local commands |
 | [Architecture diagram](architecture.md) | A relevant ADR/spec: boundaries and explicit arrow semantics |
 
-The [ADR register](../adr/README.md) defines statuses and numbering. The existing
+The [ADR register](../adr/README.md) defines statuses, pending IDs and the CI catalogue. The existing
 [ADR 0001](../adr/0001-persistent-pr-bases.md) is a real accepted example; its
 owner decision must not be inferred merely from a file being present.
 

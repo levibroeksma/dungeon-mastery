@@ -1,6 +1,11 @@
-# ADR NNNN — <Decision title>
+# ADR pending — <Decision title>
+
+ID: pending
 
 Status: Proposed. Related task/specification: <link>. Date: <actual UTC date>.
+
+Use a stable descriptive filename. Do not reserve a number or edit a shared
+index. CI assigns the final ID after human merge; see the [register](../adr/README.md).
 
 ## Context
 

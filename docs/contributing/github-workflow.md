@@ -93,3 +93,22 @@ the persistent base remains. Automatic head deletion is enabled. Only then
 record task acceptance/closure if its criteria have evidence; do not complete
 the milestone or epic merely because one PR merged. Revalidate settings when
 the environment, credential, ruleset or persistent branch setup changes.
+
+## Collision-prone identifiers
+
+Keep new locally allocated IDs pending when parallel branches/merge ordering
+could collide. This covers ADRs and future namespaces, not just this incident.
+Use stable descriptive references and the [ADR pending format](../adr/README.md);
+no manual next-number reservations or per-PR register rows. PR CI validates;
+main CI assigns from integration history and publishes a revision-specific
+catalogue. Source paths stay stable; no bot commits or automatic PR merges.
+Existing published IDs, external/provider IDs and approved roadmap IDs retain
+their meaning. Add a future namespace's bounded CI allocation/check only when
+needed, with its uniqueness/retirement/compatibility and retry/merge-order tests.
+The [specification](../specifications/ci-identifiers.md) is authoritative.
+
+ID registry is additional CI, using read-only contents permission and standard
+Python/Git. The existing required Project identity check remains unchanged.
+After a real ID registry run exists, the owner can select ID registry from
+GitHub Actions as another required check in protected-branches. Do not claim
+that setting is active until it has been saved and read back.

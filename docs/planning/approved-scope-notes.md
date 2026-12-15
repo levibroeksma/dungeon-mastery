@@ -29,3 +29,12 @@ the work branch against its persistent target and rerun checks before merge.
 including owner settings, verified state and recovery of the bootstrap review.
 It supersedes earlier instructions to stack PR #2 on PR #1's temporary branch
 and retarget it after merge. No extra integration branch or service is added.
+
+## Owner decision — identifiers assigned by CI
+
+New locally allocated identifiers that could collide across parallel branches
+remain pending until CI assigns them from merged history. Applies to ADRs and
+future namespaces with the same risk. Preserve published IDs/links and use stable
+descriptive references. No hand-reserved counters or shared index edits in PRs.
+Implement only actual namespaces after specifying/testing their CI allocation;
+no speculative registry service. See [CI identifiers](../specifications/ci-identifiers.md).

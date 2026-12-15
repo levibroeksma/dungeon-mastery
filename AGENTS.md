@@ -1,0 +1,24 @@
+# Dungeon Mastery — agent instructions
+
+## Bootstrap status
+
+This is the initial repository commit for Dungeon Mastery. The owner has authorized this one-time initialization from the verified GitHub connection. The project is not yet ready for feature development.
+
+The next task is E01-M01-07 (project-specific GitHub identity and credential management). Validate the Codex cloud runtime and local project identity before further commits, pushes or project mutations. Obtain the prepared bootstrap and approved roadmap from the owner's handoff. Do not invent missing requirements.
+
+## Repository and identity
+
+- Repository: `levibroeksma/dungeon-mastery`.
+- Use only the GitHub identity `levibroeksma` for project commits and GitHub actions. Verify the effective authenticated actor, commit author and committer, and intended remote separately. Stop on any mismatch or missing verification.
+- Prefer isolated project credentials. If desktop account switching is necessary, restore the owner-configured default account on exit, including failure or cancellation. Never expose tokens or private configuration in the repository or logs.
+- The owner alone reviews and merges PRs. Do not merge autonomously. The one-time initial commit is not permission to push directly to protected branches during normal development.
+
+## Development principles
+
+- Specification-driven and test-driven development. Red–Green–Refactor; never weaken tests to hide defects. For configuration and documentation, use concrete assertions.
+- Separation of concerns, SOLID, KISS, YAGNI, pragmatic DRY and the rule of three for equivalent UI components. Keep security and business-rule invariants centralized.
+- Hexagonal Rust backend, domain-oriented Vue 3 frontend with strict TypeScript, PostgreSQL, Cloudflare Workers; validate provider adapters in Epic 1. Do not install dependencies until the dependency gate is ready: trusted registry, actual package/version existence, at least 48 hours since publication, including transitive dependencies.
+- Small scoped PRs, independent review, human merge, and separate issues for unrelated findings. No unapproved infrastructure or costs. Use local development, protected deployed development and production; no separate permanent staging environment.
+- Do not publish private planning material or credentials. Review the supplied bootstrap for public-repository suitability before committing it.
+
+Follow the approved roadmap and task dependencies. Do not start product implementation before the relevant foundation is complete.

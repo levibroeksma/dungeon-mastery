@@ -1,0 +1,37 @@
+name: ID registry
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  identifiers:
+    name: ID registry
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REVISION: ${{ github.sha }}
+    steps:
+      - name: Read immutable revision and complete integration history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' clone --quiet --no-checkout https://github.com/levibroeksma/dungeon-mastery.git repository
+          cd repository
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet origin "$REVISION"
+          git checkout --quiet --detach "$REVISION"
+      - name: Test allocation and publish revision-specific catalogue
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 -m unittest discover -s tooling/tests -p test_identifiers.py -v
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python3 tooling/identifiers.py --ref "$REVISION" --mode publish | tee "$RUNNER_TEMP/id-catalogue.md"
+          else
+            python3 tooling/identifiers.py --ref "$REVISION" --mode check --base origin/main | tee "$RUNNER_TEMP/id-catalogue.md"
+          fi
+          cat "$RUNNER_TEMP/id-catalogue.md" >> "$GITHUB_STEP_SUMMARY"

@@ -1,29 +1,45 @@
 # Architecture decision register
 
 Use an ADR for consequential boundary, provider, security, cost or workflow
-choices. Routine implementation details can stay in a focused task specification.
-Use the [ADR template](../templates/adr.md); core templates are indexed
-[here](../templates/README.md).
+choices. Routine details can stay in a focused task specification. Use the
+[ADR template](../templates/adr.md); [core templates](../templates/README.md).
 
-| ID | Decision | Status / acceptance evidence |
-| --- | --- | --- |
-| 0001 | [Persistent PR bases and automatic work-branch deletion](0001-persistent-pr-bases.md) | Accepted by the owner; implementation/evidence in PR #35 |
-| 0002 | [Pure backend core and outer Worker adapters](0002-backend-boundaries.md) | Proposed for E01-M01-02 / #4; human review/merge pending |
-| 0004 | [Verify GitHub base integrations separately from work committers](0004-verified-github-base-integrations.md) | Accepted by the owner in PR #42; 0003 is reserved by PR #40 |
+## Identifiers and stable links
 
-Use a unique next available number. Reserve/check it against existing open PRs
-before publication; add an index entry when introducing an ADR. Keep accepted
-decisions and their history; a replacement links both directions rather than
-silently rewriting the old decision's rationale.
+New ADRs use a descriptive slug such as `frontend-architecture.md`, heading
+`# ADR pending — <Title>` and a separate `ID: pending` line. Do not reserve a
+number or add a row here in a work branch. Link the stable source path.
+Identifiers and decision-acceptance status are independent.
+
+The [ID registry CI](https://github.com/levibroeksma/dungeon-mastery/actions/workflows/identifiers.yml)
+checks pending proposals. Only after an owner merge into main does its push run
+publish final IDs in its log and job summary, keyed by immutable revision.
+The latest successful main push run is the current catalogue. Source filenames
+and pending markers remain stable; they are resolved through that catalogue,
+not rewritten by a bot. A local `tooling/identifiers.py` run is a preview only.
+
+Allocation follows first-parent main merge order, then path order for multiple
+new ADRs in one merge. Reruns and workflows completing in a different order
+cannot allocate a second ID. Existing assignments are never reused; preserve
+assigned source paths, and supersede instead of deleting/renaming history.
+The general rule also applies to future collision-prone ID namespaces; see the
+[specification](../specifications/ci-identifiers.md). Add their concrete CI check
+when needed rather than introducing an unused generic allocation service.
+
+Legacy IDs and links are retained: [0001](0001-persistent-pr-bases.md),
+[0002](0002-backend-boundaries.md), [0004](0004-verified-github-base-integrations.md).
+The first new merged pending ADR receives 0005; old gaps are not reused.
+The fixed legacy baseline is main commit f2343de5bbb06598d22ada5126ff4f67027814a1.
+
+## Decision status
 
 - **Proposed:** a candidate choice; open questions and missing evidence visible.
 - **Accepted:** owner decision or human acceptance evidence is linked. A filename,
-  agent-written status or passing test alone does not establish approval.
+  assigned ID or passing test alone does not establish approval.
 - **Superseded:** a later accepted ADR replaces the choice; link it.
 - **Rejected:** retain the considered option and reason if it informed the work.
 
 State unresolved questions explicitly. A proposed alternative never overrides
 an accepted decision, [approved scope note](../planning/approved-scope-notes.md)
-or the owner's current instruction. [The blueprint](../planning/dnd-dm-tool-project-blueprint.md)
-is context, not a duplicate decision register. See [Epic 1 M01-05](../planning/dnd-dm-tool-epic-01-development-foundation.md)
-for the bounded documentation task.
+or the owner's current instruction. The [blueprint](../planning/dnd-dm-tool-project-blueprint.md)
+is context. Keep decision history and link replacements in both directions.

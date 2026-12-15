@@ -59,3 +59,16 @@ parents and proof of the incoming parent's persistent-base ancestry in this
 same-repository owner PR. Missing proof or another identity blocks the check.
 See [ADR 0004](docs/adr/0004-verified-github-base-integrations.md). Local credential
 guards, ordinary committers, strict freshness and owner-only PR merge remain.
+
+## Owner decision — collision-prone identifiers
+
+New locally allocated IDs that can collide across parallel branches remain
+pending until CI assigns them from merged integration history. This applies to
+ADRs and any future namespace with the same risk. Use stable descriptive source
+paths/references; do not reserve sequential numbers or edit shared indexes in
+parallel PRs. Preserve published IDs/links. A future namespace needs a specified,
+tested CI allocator/check before assigning final IDs; implement only actual needs.
+External/provider IDs and existing approved roadmap IDs are not local counters.
+See [CI identifiers](docs/specifications/ci-identifiers.md) and the
+[ADR register](docs/adr/README.md) for the read-only catalogue and pending format.
+CI does not commit to protected branches or merge PRs.

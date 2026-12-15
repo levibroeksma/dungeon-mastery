@@ -49,3 +49,9 @@ Owner review: pending. Owner merge: pending. An agent must not sign off as the
 human owner, merge, enable auto-merge or bypass checks. Branch refreshes must
 preserve project authorship; GitHub-generated base integrations require the
 verified platform signature/identity and parent-history proof in ADR 0004.
+
+## Identifier collisions
+
+New collision-prone locally allocated IDs stay pending for CI; stable descriptive
+references replace manual number reservations/shared-index edits. List affected
+namespaces and CI evidence, or write "None". Preserve published IDs and links.

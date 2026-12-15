@@ -1,8 +1,8 @@
 # ADR 0001 — Persistent PR bases and automatic work-branch deletion
 
 Status: accepted by the owner on 2026-12-15. Automatic head deletion and the
-persistent-branch ruleset are now verified; strict up-to-date status checks
-remain to be configured and verified. A decision alone does not apply settings.
+persistent-branch ruleset and strict up-to-date flag are now verified. Selecting
+the required CI check remains outstanding. A decision alone does not apply settings.
 
 ## Context
 
@@ -106,9 +106,12 @@ Read-only inspection of ruleset `protected-branches` (29597283) confirms:
 - Repository `delete_branch_on_merge` is now true; auto-merge remains false.
 - `main` is reported protected; the work head is unprotected; `develop` does not
   yet exist. Its name is already covered by the saved ruleset.
-- There is no `required_status_checks` rule yet. Neither CI success nor an
-  up-to-date branch is currently enforced by this ruleset. Owner step 5 remains
-  outstanding; verify the saved rule and effective `main` rules after saving.
+- A later save added `required_status_checks` with
+  `strict_required_status_checks_policy: true`. Its `required_status_checks`
+  list is still empty. The up-to-date flag is saved, but no CI check is selected
+  as required. Finish step 5 by selecting Project identity; verify the nonempty
+  saved list and effective `main` rules. Do not equate an enabled checkbox with
+  an enforced named CI check.
 
 The saved configuration validates deletion/force-push/PR protection without
 destructive testing. Actual post-merge automatic cleanup still needs observation

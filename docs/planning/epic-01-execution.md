@@ -34,8 +34,8 @@ M01–M06. No due dates, release versions, infrastructure or product scope added
    [PR #2](https://github.com/levibroeksma/dungeon-mastery/pull/2) closed unmerged;
    its bootstrap changes and work branch survive. GitHub rejected retargeting
    that closed PR, so its replacement must target persistent `main` directly.
-2. Review and manually merge the replacement bootstrap PR after its diff and
-   CI checks pass. Do not recreate the deleted identity branch. The old
+2. Review and manually merge [replacement PR #35](https://github.com/levibroeksma/dungeon-mastery/pull/35)
+   to `main` after its diff and CI checks pass. Do not recreate the deleted identity branch. The old
    retarget-after-merge instructions are withdrawn.
 3. Configure and verify automatic work-branch deletion and persistent branch
    protection under [ADR 0001](../adr/0001-persistent-pr-bases.md) before resuming
@@ -89,7 +89,7 @@ and no dashboards, full IaC, permanent staging or product features.
 
 | Task / issue | Priority | Prerequisites | Current status |
 | --- | --- | --- | --- |
-| [E01-M01-01](https://github.com/levibroeksma/dungeon-mastery/issues/3) | P0 | — | PR #2 closed unmerged; replacement to main awaits review |
+| [E01-M01-01](https://github.com/levibroeksma/dungeon-mastery/issues/3) | P0 | — | PR #2 closed unmerged; replacement [#35](https://github.com/levibroeksma/dungeon-mastery/pull/35) to main awaits review |
 | [E01-M01-02](https://github.com/levibroeksma/dungeon-mastery/issues/4) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-03](https://github.com/levibroeksma/dungeon-mastery/issues/5) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-04](https://github.com/levibroeksma/dungeon-mastery/issues/6) | P0 | [#4](https://github.com/levibroeksma/dungeon-mastery/issues/4), [#5](https://github.com/levibroeksma/dungeon-mastery/issues/5) | Not started; prerequisites first |

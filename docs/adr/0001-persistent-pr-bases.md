@@ -80,6 +80,8 @@ branch of a closed pull request." Preserve that PR as incident history and
 open a replacement bootstrap PR from the surviving head to `main`. Review its
 diff and rerun checks. Do not recreate the deleted identity branch just to keep
 the old stacked arrangement alive. No lost work and no autonomous merge.
+The surviving bootstrap head is now reviewed in
+[replacement PR #35](https://github.com/levibroeksma/dungeon-mastery/pull/35) to `main`.
 
 This favors a short review dependency queue over stacked reviews. The tradeoff
 is waiting for prerequisite merges; cleanup no longer needs coordinated manual

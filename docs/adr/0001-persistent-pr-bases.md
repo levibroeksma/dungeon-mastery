@@ -1,7 +1,8 @@
 # ADR 0001 — Persistent PR bases and automatic work-branch deletion
 
-Status: accepted by the owner on 2026-12-15. Repository settings still require
-owner application and verification; acceptance of a decision does not apply it.
+Status: accepted by the owner on 2026-12-15. Automatic head deletion and the
+persistent-branch ruleset are now verified; strict up-to-date status checks
+remain to be configured and verified. A decision alone does not apply settings.
 
 ## Context
 
@@ -31,6 +32,9 @@ already closes a PR when it is merged; branches are deleted rather than closed.
   contains the prerequisite, and its diff contains only the intended change.
 - The owner alone reviews and merges. Keep auto-merge disabled. Automatic
   branch deletion runs after that human merge; it does not authorize merging.
+- A PR branch must be up to date with its persistent target before merge, and
+  required checks must pass on the updated branch. Enforce this using strict
+  required status checks in the persistent-branch ruleset.
 - GitHub's automatic deletion setting concerns merged PR heads. Closing an
   unmerged PR does not merge its work or request deletion of that work branch.
 
@@ -50,6 +54,21 @@ already closes a PR when it is merged; branches are deleted rather than closed.
    GitHub from deleting merged heads. Do not apply a blanket deletion restriction
    to every branch. A protected persistent release head such as `develop` must
    remain after its PR to `main` is merged.
+5. In that ruleset, enable **Require status checks to pass**. Add the existing
+   **Project identity** check (GitHub Actions as its expected source if offered).
+   Enable **Require branches to be up to date before merging** and save.
+   The API representation is a `required_status_checks` rule with
+   `parameters.strict_required_status_checks_policy: true` and a nonempty
+   `required_status_checks` list containing the actual check context.
+   Add further checks only once they exist; do not require nonexistent checks.
+
+When the target advances, update the work branch against that persistent target
+and rerun required checks. Under the current exact commit-identity policy,
+prefer a rebase with the verified project author/committer; a web-generated
+update-branch merge commit can have GitHub committer metadata that the identity
+check rejects. Never weaken the identity check to hide this. If rewriting an
+owned work branch is necessary, verify its current remote head and use an
+explicit force-with-lease. Never force-push a persistent integration branch.
 
 Required PR/check protections remain part of E01-M01-06. Do not choose an
 impossible required self-approval: owner and agent use the same project account.
@@ -67,11 +86,34 @@ At incident inspection, read-only API evidence showed:
 
 The routine Cloud credential lacks administration access; branch-protection
 reads previously returned HTTP 403. Do not claim deletion protection is active
-without owner/admin evidence. After settings are saved, verify the repository
+without evidence. These were legacy branch-protection reads, distinct from
+readable public ruleset endpoints. After settings are saved, verify the repository
 flag, inspect active protection for persistent branches, then observe the next
 ordinary human merge: its PR closes, work head disappears, integration base
 persists, and no other PR closes because it targeted that head. Do not create
 throwaway merges or delete a protected branch merely to test these settings.
+
+### Follow-up validation of the owner's saved ruleset
+
+Read-only inspection of ruleset `protected-branches` (29597283) confirms:
+
+- Enforcement is `active`; target is `branch`.
+- Includes exactly `refs/heads/main` and `refs/heads/develop`, no exclusions.
+- Rules include `deletion`, `non_fast_forward` and `pull_request`.
+- No bypass actors; current actor's bypass permission is `never`.
+- Required approval count is zero, avoiding impossible self-approval while
+  retaining the required PR and the owner's human review/merge procedure.
+- Repository `delete_branch_on_merge` is now true; auto-merge remains false.
+- `main` is reported protected; the work head is unprotected; `develop` does not
+  yet exist. Its name is already covered by the saved ruleset.
+- There is no `required_status_checks` rule yet. Neither CI success nor an
+  up-to-date branch is currently enforced by this ruleset. Owner step 5 remains
+  outstanding; verify the saved rule and effective `main` rules after saving.
+
+The saved configuration validates deletion/force-push/PR protection without
+destructive testing. Actual post-merge automatic cleanup still needs observation
+on the next ordinary human merge. No administrative setting was changed by the
+agent. This follow-up supersedes the earlier "false" head-deletion observation.
 
 ## Recovery and consequences
 

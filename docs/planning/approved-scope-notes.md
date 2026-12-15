@@ -21,6 +21,9 @@ No temporary work branch may be a PR base; dependent implementation waits for
 the prerequisite's human merge. Enable automatic deletion of merged work heads
 and protect persistent `main`/`develop` from deletion. Owner review and merge
 remain mandatory; automatic cleanup does not authorize auto-merge.
+The owner also requires an up-to-date PR branch before merging: configure strict
+required status checks (initially the existing Project identity check), update
+the work branch against its persistent target and rerun checks before merge.
 
 [ADR 0001](../adr/0001-persistent-pr-bases.md) is the authoritative procedure,
 including owner settings, verified state and recovery of the bootstrap review.

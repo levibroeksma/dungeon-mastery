@@ -65,6 +65,16 @@ auto-merge, which remains disabled. ADR 0001 contains the full setup and
 verification checklist. Administrative settings have not been changed by the
 agent and are not claimed enforced.
 
+Follow-up after owner configuration: head deletion is now enabled and active
+ruleset `protected-branches` covers exactly main/develop, blocks deletion and
+force pushes, requires PRs, and has no bypass actors. This is verified through
+readable ruleset metadata, separate from legacy branch-protection reads. The
+work branch remains unprotected; develop does not yet exist. Required status
+checks are absent, so merge-time CI and branch freshness are not yet enforced.
+The owner must add Project identity and enable **Require branches to be up to
+date before merging**. Recheck the strict status-check rule after saving;
+observe automatic head cleanup on the next ordinary human merge.
+
 With repository-admin access, inspect [branch settings](https://github.com/levibroeksma/dungeon-mastery/settings/branches).
 M01-06 must prepare and validate rules requiring PRs and the Project identity
 check, preventing direct/force pushes and branch deletion where supported, and

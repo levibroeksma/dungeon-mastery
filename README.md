@@ -75,3 +75,6 @@ Wait for prerequisite merges before starting dependent work. Enable GitHub's
 and `develop` from deletion. Human merges remain mandatory. Configuration is
 documented in [ADR 0001](docs/adr/0001-persistent-pr-bases.md); do not infer that
 the settings are applied just because they are documented.
+Automatic head deletion and the owner's `protected-branches` ruleset are now
+verified. Required checks and **Require branches to be up to date before
+merging** still need to be enabled in that ruleset; both are required policy.

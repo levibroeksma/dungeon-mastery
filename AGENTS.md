@@ -38,6 +38,10 @@ every mutation; use the current execution record for remaining task status.
   and `develop` against deletion, including when `develop` is a release PR head.
 - Automatic cleanup does not permit automatic merging. Owner review/merge remains
   mandatory. Settings require owner verification; do not claim they are applied.
+- Work branches must be up to date with their persistent target before merge,
+  with required checks passing. Enforce strict required status checks; rebase
+  using the verified project identity when needed, never force-push `main` or
+  `develop`, and verify settings rather than inferring them from documentation.
 
 See [ADR 0001](docs/adr/0001-persistent-pr-bases.md) for the approved decision,
 owner configuration, verification and recovery from closed PR #2.

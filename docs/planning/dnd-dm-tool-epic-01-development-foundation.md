@@ -86,6 +86,7 @@ Elke issue bevat doel, scope, afhankelijkheden, acceptatiecriteria en bewijs. Ee
 - [ ] Repositorybeleid laat geen ongeautoriseerde automatische merge of directe push toe waar planinstellingen het ondersteunen.
 - [ ] Goedgekeurd vervolg: PR-bases zijn permanent (`main` tijdens bootstrap, daarna `develop` voor regulier werk); geen tijdelijke werkbranch als base. Afhankelijk werk wacht op menselijke merge van prerequisites; zie [ADR 0001](../adr/0001-persistent-pr-bases.md).
 - [ ] `delete_branch_on_merge` is ingeschakeld voor gemergede werkbranches; permanente `main`/`develop` zijn beschermd tegen verwijderen. Instellingen en gedrag aantonen; geen auto-merge.
+- [ ] Goedgekeurd vervolg: verplichte statuschecks omvatten de bestaande Project identity-check en vereisen een bijgewerkte PR-branch (`strict_required_status_checks_policy: true`). Effectieve ruleset controleren; lokale/CI-success alleen bewijst geen mergeblokkade.
 - [ ] Als repository/abonnement bescherming niet technisch toelaat, documenteer blokkade; niet stilzwijgend als afgedwongen markeren.
 **Bewijs:** templates en configuratie-/gedragscontrole na repositorycreatie. Beschermingsinstellingen zijn een eigenaarsactie indien rechten ontbreken.
 

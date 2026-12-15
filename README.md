@@ -1,0 +1,63 @@
+# Dungeon Mastery
+
+A portfolio project supporting physical D&D sessions: campaign administration,
+a digital character sheet, encounters and session notes. The planned first
+release is a responsive English web app for D&D 5e (2014).
+
+## Current execution gate
+
+Only Epic 1 foundation work is authorized. No product features, dependency
+installation or cloud provisioning yet. The repository already has an initial
+commit and an approved GitHub remote; do not reinitialize it.
+
+Read [AGENTS.md](AGENTS.md) first, then the [planning index](docs/planning/README.md),
+[approved scope notes](docs/planning/approved-scope-notes.md) and the specific task.
+The saved blueprint and roadmaps are reference snapshots, not evidence that
+tasks or infrastructure are complete. Later approved scope notes narrow them.
+
+| Path | Purpose |
+| --- | --- |
+| apps/web | Vue 3 / strict TypeScript frontend boundary |
+| apps/api | Rust Cloudflare Workers adapter and composition root |
+| crates | Platform-independent Rust domain and rules code |
+| db | PostgreSQL migrations and synthetic fixtures |
+| infra | Minimal local, protected development and production configuration |
+| docs/planning | Public planning references and scope decisions |
+| docs/specifications | Scoped acceptance criteria and limitations |
+| tooling | Bootstrap and project identity verification |
+
+These are boundary guides with short READMEs. Create modules only when needed.
+
+## Local setup
+
+Prerequisites: existing Git, POSIX shell and Python 3.12 or later. GitHub
+operations also need GitHub CLI and an isolated project credential. No package
+installation or framework generator is needed for these checks.
+
+After the bootstrap PR is merged:
+
+```sh
+git clone https://github.com/levibroeksma/dungeon-mastery.git
+cd dungeon-mastery
+sh tooling/verify-bootstrap.sh
+python3 -m unittest discover -s tooling/tests -v
+```
+
+While reviewing an unmerged bootstrap PR, check out its branch before running
+those commands. Follow [project identity setup](tooling/identity.md) before any
+commit, push or GitHub mutation. The identity check must pass; missing or wrong
+credentials block work. Never paste credentials into tracked files or logs.
+
+`verify-bootstrap.sh` checks the import's structure and ignore rules offline.
+It is a bootstrap acceptance check, not the later application quality gate.
+Live identity verification is deliberately separate and requires GitHub access.
+
+## Next dependencies
+
+E01-M01-07 has live Cloud identity evidence and local/CI checks; least-privilege
+credential evidence and branch-protection access remain open. E01-M01-01 imports
+the supplied bootstrap while preserving the original AGENTS.md. Both require
+human review and merge. Subsequent architecture, standards and dependency-policy
+tasks follow the [Epic 1 plan](docs/planning/dnd-dm-tool-epic-01-development-foundation.md).
+The dependency gate must exist before any framework/tooling package installation.
+No autonomous merges or automatic deployments.

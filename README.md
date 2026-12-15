@@ -14,6 +14,8 @@ Read [AGENTS.md](AGENTS.md) first, then the [planning index](docs/planning/READM
 [approved scope notes](docs/planning/approved-scope-notes.md) and the specific task.
 The saved blueprint and roadmaps are reference snapshots, not evidence that
 tasks or infrastructure are complete. Later approved scope notes narrow them.
+Use the [core documentation templates](docs/templates/README.md) for scoped task
+specifications, ADRs, existing module READMEs and architecture diagrams.
 
 | Path | Purpose |
 | --- | --- |

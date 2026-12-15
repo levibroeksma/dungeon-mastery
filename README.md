@@ -56,9 +56,9 @@ Live identity verification is deliberately separate and requires GitHub access.
 
 E01-M01-07 has live Cloud identity, credential-scope evidence and local/CI checks;
 its implementation was merged in PR #1. Branch-protection setup needs owner
-access under E01-M01-06. E01-M01-01 imports the supplied bootstrap while preserving
-the original AGENTS.md instructions and appending the owner's branch decision.
-The bootstrap still needs human review and merge. Subsequent architecture, standards and dependency-policy
+access under E01-M01-06; the owner has now configured and verified it. The
+E01-M01-01 bootstrap was human-merged in PR #35, preserving the original AGENTS.md
+instructions and appending the owner's branch decision. Subsequent architecture, standards and dependency-policy
 tasks follow the [Epic 1 plan](docs/planning/dnd-dm-tool-epic-01-development-foundation.md).
 The dependency gate must exist before any framework/tooling package installation.
 No autonomous merges or automatic deployments.
@@ -76,6 +76,6 @@ and `develop` from deletion. Human merges remain mandatory. Configuration is
 documented in [ADR 0001](docs/adr/0001-persistent-pr-bases.md); do not infer that
 the settings are applied just because they are documented.
 Automatic head deletion and the owner's `protected-branches` ruleset are now
-verified. **Require branches to be up to date before merging** is now enabled.
-The saved required-check list is still empty; select **Project identity** to
-complete the required CI policy and verify the saved list.
+verified. **Require branches to be up to date before merging** is enabled, and
+**Project identity** from GitHub Actions is a required check. The effective
+`main` rules confirm enforcement; PR #35's head was deleted after human merge.

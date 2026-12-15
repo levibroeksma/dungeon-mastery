@@ -1,7 +1,8 @@
 # Epic 1 execution record
 
-This record accompanies the bootstrap import. None of the 32 tasks is closed;
-creating an issue does not complete its acceptance criteria. The six [GitHub
+The bootstrap and selected Cloud identity path are accepted after human merges
+of PR #1 and #35 (issues #9 and #3). The other 30 tasks remain open; creating an
+issue does not complete its acceptance criteria. The six [GitHub
 milestones](https://github.com/levibroeksma/dungeon-mastery/milestones) map to
 M01–M06. No due dates, release versions, infrastructure or product scope added.
 
@@ -27,66 +28,56 @@ M01–M06. No due dates, release versions, infrastructure or product scope added
   establish support for its API pagination command. This is an observed
   inventory, not a future toolchain-version decision.
 
-## Human review gate
+## Completed bootstrap gate and next work
 
-1. [PR #1](https://github.com/levibroeksma/dungeon-mastery/pull/1) was human-merged.
-   The owner then deleted its temporary branch. The stacked
-   [PR #2](https://github.com/levibroeksma/dungeon-mastery/pull/2) closed unmerged;
-   its bootstrap changes and work branch survive. GitHub rejected retargeting
-   that closed PR, so its replacement must target persistent `main` directly.
-2. Review and manually merge [replacement PR #35](https://github.com/levibroeksma/dungeon-mastery/pull/35)
-   to `main` after its diff and CI checks pass. Do not recreate the deleted identity branch. The old
-   retarget-after-merge instructions are withdrawn.
-3. Configure and verify automatic work-branch deletion and persistent branch
-   protection under [ADR 0001](../adr/0001-persistent-pr-bases.md) before resuming
-   regular dependent work. Accept the initial task evidence first.
-   The next tasks are backend boundaries (#4), frontend architecture (#5) and
-   core documentation templates (#7); then standards (#6) and repository policy
-   (#8). Follow the explicit prerequisites below, not milestone numbering alone.
+1. PR #1's identity guard and PR #35's recovered bootstrap were human-merged.
+   PR #2 remains closed incident history. The replacement targeted persistent
+   main; its temporary head was deleted after merge.
+2. The owner enabled automatic work-head deletion and configured active
+   protected-branches for exactly main/develop, with no bypass actors. Effective
+   main rules require PRs, Project identity from GitHub Actions and strict
+   up-to-date branches. Deletion and force pushes are blocked on the integration
+   refs. Auto-merge remains off; develop does not yet exist.
+3. The next eligible tasks are backend boundaries (#4), frontend architecture
+   (#5) and core documentation templates (#7). These are independent and may
+   have separate PRs from current main. Standards (#6) waits for #4/#5's human
+   merges; the remaining repository-policy work (#8) also waits for #7.
 
-No agent merge or auto-merge is enabled. Until the initial review gate is met,
-regular dependent implementation remains open. The bootstrap-preparation part
-of M01-01 preceded M01-07; the later bootstrap import/merge is a separate step,
-so that identity validation does not depend on a commit it is meant to guard.
-All future PR bases are persistent. Dependent implementation waits for the
-prerequisite's human merge; it does not create another stacked PR.
+All PR bases remain persistent. Dependent implementation waits for prerequisite
+human merges. The bootstrap-preparation part of M01-01 preceded M01-07; the later
+bootstrap import/merge was a separate step, avoiding a credential-gate cycle.
+No product feature or package installation is authorized by finishing this gate.
 
-## Owner action for repository policy (M01-06)
+## Repository policy evidence (M01-06)
 
-Reads of branch protection for main/develop returned HTTP 403, `Resource not
-accessible by integration`. No rulesets were returned. This does not prove that
-branch protection is absent; its configuration remains unverified. Auto-merge
-was reported disabled. No protection settings or main/develop refs were changed.
+[ADR 0001](../adr/0001-persistent-pr-bases.md) records the approved policy and
+configuration procedure. Latest verified repository state:
 
-At incident inspection `delete_branch_on_merge` was false. The owner must enable
-**Automatically delete head branches** in repository Settings → General and
-verify persistent `main`/`develop` deletion protection. This is separate from
-auto-merge, which remains disabled. ADR 0001 contains the full setup and
-verification checklist. Administrative settings have not been changed by the
-agent and are not claimed enforced.
+| Setting | Evidence |
+| --- | --- |
+| Default branch | main |
+| Automatic deletion of merged heads | delete_branch_on_merge=true |
+| Automatic merging | allow_auto_merge=false |
+| protected-branches | active; exactly main/develop; no exclusions or bypass actors |
+| Persistent branch rules | deletion, non_fast_forward, pull_request |
+| Required check | Project identity; GitHub Actions integration 15368 |
+| Up-to-date requirement | strict_required_status_checks_policy=true |
+| Effective main rules | same required check, strict flag, PR and deletion/force-push rules |
+| Human merge | PR #35, commit 1694e7e1033d7b3bce90d52a526ebaacefe4234e |
+| Cleanup | bootstrap work head absent after merge; main remains protected |
 
-Follow-up after owner configuration: head deletion is now enabled and active
-ruleset `protected-branches` covers exactly main/develop, blocks deletion and
-force pushes, requires PRs, and has no bypass actors. This is verified through
-readable ruleset metadata, separate from legacy branch-protection reads. The
-work branch remains unprotected; develop does not yet exist. A later save enabled
-the strict up-to-date flag, but its required-check list is empty. The owner must
-select Project identity to enforce that named CI check before merge. Recheck
-the strict status-check rule and nonempty required-check list after saving;
-observe automatic head cleanup on the next ordinary human merge.
+Legacy branch-protection reads initially returned HTTP 403; public ruleset
+metadata subsequently provided the effective evidence above. The owner applied
+the settings; the agent did not broaden credentials or perform admin mutations.
+No destructive protection test was performed. Strict CI configuration is
+verified; deliberate stale/failed-PR merge attempts were not needed or made.
 
-With repository-admin access, inspect [branch settings](https://github.com/levibroeksma/dungeon-mastery/settings/branches).
-M01-06 must prepare and validate rules requiring PRs and the Project identity
-check, preventing direct/force pushes and branch deletion where supported, and
-retaining human merges. Apply corresponding develop rules when that branch is
-introduced by the approved branching decision. Do not silently mark policy as
-technically enforced before a behavioral check.
-
-Review-count choice needs care: agents and owner use the same project account;
-GitHub does not allow an author to approve their own PR. Do not blindly require
-one self-approval. Document the human review/merge procedure or select an
-additional authorized human reviewer before choosing a mandatory review count.
-Do not broaden the everyday Cloud credential for administrative setup.
+E01-M01-06 remains open for its templates, conventions and remaining acceptance
+criteria. GitHub does not allow author self-approval; configured approval count
+is zero and the owner retains human review and the final merge action. This
+setup does not prove a separate person's approval and does not permit agent
+merges. Develop protection is configured by name and must be rechecked when
+that branch is introduced. Later quality checks are added only once they exist.
 
 ## Task queue
 
@@ -99,13 +90,13 @@ and no dashboards, full IaC, permanent staging or product features.
 
 | Task / issue | Priority | Prerequisites | Current status |
 | --- | --- | --- | --- |
-| [E01-M01-01](https://github.com/levibroeksma/dungeon-mastery/issues/3) | P0 | — | PR #2 closed unmerged; replacement [#35](https://github.com/levibroeksma/dungeon-mastery/pull/35) to main awaits review |
+| [E01-M01-01](https://github.com/levibroeksma/dungeon-mastery/issues/3) | P0 | — | Accepted; human-merged in [#35](https://github.com/levibroeksma/dungeon-mastery/pull/35) |
 | [E01-M01-02](https://github.com/levibroeksma/dungeon-mastery/issues/4) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-03](https://github.com/levibroeksma/dungeon-mastery/issues/5) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
 | [E01-M01-04](https://github.com/levibroeksma/dungeon-mastery/issues/6) | P0 | [#4](https://github.com/levibroeksma/dungeon-mastery/issues/4), [#5](https://github.com/levibroeksma/dungeon-mastery/issues/5) | Not started; prerequisites first |
 | [E01-M01-05](https://github.com/levibroeksma/dungeon-mastery/issues/7) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Not started; prerequisites first |
-| [E01-M01-06](https://github.com/levibroeksma/dungeon-mastery/issues/8) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Not started; admin configuration blocked |
-| [E01-M01-07](https://github.com/levibroeksma/dungeon-mastery/issues/9) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Cloud validated; implementation merged in PR #1 |
+| [E01-M01-06](https://github.com/levibroeksma/dungeon-mastery/issues/8) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Protection verified; remaining policy waits for prerequisites |
+| [E01-M01-07](https://github.com/levibroeksma/dungeon-mastery/issues/9) | P0 | [#3](https://github.com/levibroeksma/dungeon-mastery/issues/3) | Accepted selected Cloud path; merged in PR #1 |
 | [E01-M02-01](https://github.com/levibroeksma/dungeon-mastery/issues/10) | P0 | [#6](https://github.com/levibroeksma/dungeon-mastery/issues/6), [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#9](https://github.com/levibroeksma/dungeon-mastery/issues/9) | Not started; prerequisites first |
 | [E01-M02-02](https://github.com/levibroeksma/dungeon-mastery/issues/11) | P0 | [#10](https://github.com/levibroeksma/dungeon-mastery/issues/10), [#20](https://github.com/levibroeksma/dungeon-mastery/issues/20) | Not started; prerequisites first |
 | [E01-M02-03](https://github.com/levibroeksma/dungeon-mastery/issues/12) | P0 | [#7](https://github.com/levibroeksma/dungeon-mastery/issues/7), [#10](https://github.com/levibroeksma/dungeon-mastery/issues/10), [#11](https://github.com/levibroeksma/dungeon-mastery/issues/11) | Not started; prerequisites first |

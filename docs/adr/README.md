@@ -8,8 +8,8 @@ Use the [ADR template](../templates/adr.md); core templates are indexed
 | ID | Decision | Status / acceptance evidence |
 | --- | --- | --- |
 | 0001 | [Persistent PR bases and automatic work-branch deletion](0001-persistent-pr-bases.md) | Accepted by the owner; implementation/evidence in PR #35 |
-| 0003 | [Domain-oriented frontend and just-in-time design system](0003-frontend-architecture.md) | Proposed for E01-M01-03 / #5; human review/merge pending |
-| 0004 | [Verify GitHub base integrations separately from work committers](0004-verified-github-base-integrations.md) | Accepted by the owner in PR #42; 0002 is reserved by PR #39 |
+| 0002 | [Pure backend core and outer Worker adapters](0002-backend-boundaries.md) | Proposed for E01-M01-02 / #4; human review/merge pending |
+| 0004 | [Verify GitHub base integrations separately from work committers](0004-verified-github-base-integrations.md) | Accepted by the owner in PR #42; 0003 is reserved by PR #40 |
 
 Use a unique next available number. Reserve/check it against existing open PRs
 before publication; add an index entry when introducing an ADR. Keep accepted

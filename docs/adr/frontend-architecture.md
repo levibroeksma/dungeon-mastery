@@ -1,5 +1,6 @@
-# ADR 0003 — Domain-oriented frontend and just-in-time design system
+# ADR pending — Domain-oriented frontend and just-in-time design system
 
+ID: pending
 Status: Proposed. Date: 2026-12-15 (UTC). Task: E01-M01-03 / #5.
 Specification: [frontend architecture](../specifications/e01-m01-03.md).
 

@@ -4,7 +4,7 @@ Vue 3, TypeScript strict. Domain-oriented features and a just-in-time shared des
 
 ## Architecture proposal
 
-[ADR 0003](../../docs/adr/0003-frontend-architecture.md) defines the proposed
+[the pending frontend ADR](../../docs/adr/frontend-architecture.md) defines the proposed
 feature/import boundaries, shared UI/token ownership, reuse examples and
 accessibility/responsive/verification guidance. Its illustrative structure is a
 design map; this directory has no generated frontend or empty future modules.

@@ -46,5 +46,6 @@ Actual required checks and their results:
 Separate review evidence and unresolved findings:
 
 Owner review: pending. Owner merge: pending. An agent must not sign off as the
-human owner, merge, enable auto-merge or bypass checks. Leave branch updates to
-the agent's verified-identity rebase; a web Update branch merge can fail identity.
+human owner, merge, enable auto-merge or bypass checks. Branch refreshes must
+preserve project authorship; GitHub-generated base integrations require the
+verified platform signature/identity and parent-history proof in ADR 0004.

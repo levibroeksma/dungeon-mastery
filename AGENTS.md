@@ -47,3 +47,15 @@ See [ADR 0001](docs/adr/0001-persistent-pr-bases.md) for the approved decision,
 owner configuration, verification and recovery from closed PR #2.
 Use the [GitHub contribution procedure](docs/contributing/github-workflow.md)
 for task/PR templates, readiness checks, labels, milestones and review evidence.
+
+## GitHub-generated base integration verification
+
+Ordinary work commits and authenticated project operations retain the exact
+levibroeksma identity policy. The CI correction on this branch proposes a
+constrained platform-committer exception, effective on main only after human
+review/merge: GitHub-signed base integrations still require the exact project
+author, verified web-flow account/committer and signature attestation, two merge
+parents and proof of the incoming parent's persistent-base ancestry in this
+same-repository owner PR. Missing proof or another identity blocks the check.
+See [ADR 0004](docs/adr/0004-verified-github-base-integrations.md). Local credential
+guards, ordinary committers, strict freshness and owner-only PR merge remain.

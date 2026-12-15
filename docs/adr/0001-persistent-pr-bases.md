@@ -62,13 +62,14 @@ already closes a PR when it is merged; branches are deleted rather than closed.
    `required_status_checks` list containing the actual check context.
    Add further checks only once they exist; do not require nonexistent checks.
 
-When the target advances, update the work branch against that persistent target
-and rerun required checks. Under the current exact commit-identity policy,
-prefer a rebase with the verified project author/committer; a web-generated
-update-branch merge commit can have GitHub committer metadata that the identity
-check rejects. Never weaken the identity check to hide this. If rewriting an
-owned work branch is necessary, verify its current remote head and use an
-explicit force-with-lease. Never force-push a persistent integration branch.
+When the target advances, update the work branch against its live persistent
+target ref and rerun required checks. Do not use the cached PR base SHA as proof
+that it includes the current target. The original exact-committer predicate
+rejected even valid GitHub-signed updates; [ADR 0004](0004-verified-github-base-integrations.md)
+proposes verifying those constrained base integrations separately, effective
+after human merge of the correction. Verified-identity rebases remain available.
+If rewriting an owned work branch is necessary, verify its remote head and use
+an explicit force-with-lease. Never force-push a persistent integration branch.
 
 Required PR/check protections remain part of E01-M01-06. Do not choose an
 impossible required self-approval: owner and agent use the same project account.

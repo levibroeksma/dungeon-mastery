@@ -8,6 +8,7 @@ Use the [ADR template](../templates/adr.md); core templates are indexed
 | ID | Decision | Status / acceptance evidence |
 | --- | --- | --- |
 | 0001 | [Persistent PR bases and automatic work-branch deletion](0001-persistent-pr-bases.md) | Accepted by the owner; implementation/evidence in PR #35 |
+| 0003 | [Domain-oriented frontend and just-in-time design system](0003-frontend-architecture.md) | Proposed for E01-M01-03 / #5; human review/merge pending |
 
 Use a unique next available number. Reserve/check it against existing open PRs
 before publication; add an index entry when introducing an ADR. Keep accepted

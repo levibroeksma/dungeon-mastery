@@ -72,3 +72,12 @@ External/provider IDs and existing approved roadmap IDs are not local counters.
 See [CI identifiers](docs/specifications/ci-identifiers.md) and the
 [ADR register](docs/adr/README.md) for the read-only catalogue and pending format.
 CI does not commit to protected branches or merge PRs.
+
+## Coding standards and data invariants
+
+Use [coding standards](docs/contributing/coding-standards.md) as the single
+conventions source for Rust/strict TypeScript, boundaries, errors, logging,
+UTC clocks, reuse, complexity review and documented exceptions. Data classes,
+server-verified tenant/campaign scope and negative access cases are defined in
+the [data-isolation ADR](docs/adr/data-tenant-isolation.md). Follow the linked
+specification; do not infer runtime enforcement from documentation assertions.

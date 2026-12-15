@@ -30,11 +30,14 @@ never fall back to another identity or bypass a hook.
 - Before review readiness, recheck the actual base, prerequisite ancestry,
   scoped diff, exact commit identities, zero commits behind the target and all
   required checks. A check that passed before a head/base change is not proof
-  for the current branch. Fetch and recheck if the target advances.
-- Leave branch refreshes to the agent: rebase with the verified project identity.
-  A web Update branch merge can use GitHub/web-flow committer metadata, which
-  correctly fails the identity gate (as observed in PR #37). Never relax the
-  identity rule to hide this. If rewriting the owned work head is necessary,
+  for the current branch. Resolve the live target ref via fetch/ls-remote or
+  GitHub's git/ref endpoint; do not compare only with the cached PR base SHA.
+  Recheck if the target advances.
+- Automated refreshes can rebase with the verified project identity. GitHub's
+  Update branch merges use a platform committer; [ADR 0004](../adr/0004-verified-github-base-integrations.md)
+  proposes a constrained verified-signature/parent-history path for them,
+  effective after the correction is human-merged. Ordinary project committers
+  and authenticated actions remain exact. If rewriting the owned work head is necessary,
   verify its remote SHA and use an explicit force-with-lease. Never force-push
   main/develop or overwrite another contributor's changes.
 

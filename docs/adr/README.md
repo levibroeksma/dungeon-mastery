@@ -8,6 +8,7 @@ Use the [ADR template](../templates/adr.md); core templates are indexed
 | ID | Decision | Status / acceptance evidence |
 | --- | --- | --- |
 | 0001 | [Persistent PR bases and automatic work-branch deletion](0001-persistent-pr-bases.md) | Accepted by the owner; implementation/evidence in PR #35 |
+| 0004 | [Verify GitHub base integrations separately from work committers](0004-verified-github-base-integrations.md) | Proposed correction for owner review; 0002/0003 are reserved by PRs #39/#40 |
 
 Use a unique next available number. Reserve/check it against existing open PRs
 before publication; add an index entry when introducing an ADR. Keep accepted

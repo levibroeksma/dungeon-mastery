@@ -1,0 +1,3 @@
+# Python verification tooling
+__pycache__/
+*.py[cod]

@@ -81,3 +81,6 @@ Automatic head deletion and the owner's `protected-branches` ruleset are now
 verified. **Require branches to be up to date before merging** is enabled, and
 **Project identity** from GitHub Actions is a required check. The effective
 `main` rules confirm enforcement; PR #35's head was deleted after human merge.
+
+Follow the [GitHub contribution procedure](docs/contributing/github-workflow.md)
+for the PR/task templates, classification, readiness evidence and human merge.

@@ -1,8 +1,8 @@
 # Agent scope and focused task context
 
 Start with [root AGENTS](../../AGENTS.md). Its universal controls apply everywhere;
-load this guide when selecting or handing off context, not as a request to read
-all linked documents. Task-specific canonical sources remain authoritative.
+When selecting task context or preparing a handoff, read the relevant sections
+of this guide. Follow links for affected responsibilities only. Task-specific canonical sources remain authoritative.
 [The owner-requested restructuring](../specifications/scoped-agent-context.md)
 updates accepted E01-M02-01 without adding a rule framework or tool adapter.
 

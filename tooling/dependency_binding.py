@@ -5,10 +5,11 @@ from dependency_metadata import (MetadataRejected, VersionMetadata, validate_che
                                  validate_publication_time)
 from dependency_locks import (LockInventory, LockedEntry, DeclaredArtifact, LockRejected,
                               read_npm_lock, read_cargo_lock)
-from dependency_graph import DeclaredNpmGraph, GraphRejected, inspect_npm_edges
+from dependency_graph import DeclaredNpmGraph, DeclaredCargoGraph, GraphRejected, inspect_npm_edges, inspect_cargo_edges
 from dependency_registry import (RegistryEvidence, RegistryArtifactEvidence, RegistryRejected,
                                  fetch_declared_artifact, metadata_endpoint, NpmPackageEvidence,
-                                 fetch_npm_declared_package)
+                                 fetch_npm_declared_package, CargoPackageEvidence,
+                                 fetch_cargo_declared_package)
 
 
 class BindingRejected(ValueError):
@@ -101,14 +102,63 @@ def inspect_npm_registry_graph(manifest, lock, *, lookup=None):
         outgoing = {location: set() for location in nodes}
         for parent, child in graph.edges:
             outgoing[parent].add(nodes[child])
-        for checked in registry.entries:
-            entry = checked.entry
-            declared = packages[(entry.package, entry.version)].dependencies
-            _require(isinstance(declared, tuple)
-                     and declared == tuple(sorted(outgoing[entry.location])),
-                     'Registry and locked npm edges differ')
+        expected = {checked.entry: outgoing[checked.entry.location] for checked in registry.entries}
+        _require_matching_registry_edges(registry, packages, expected)
         return NpmRegistryGraph(graph, registry)
     except BindingRejected:
         raise
     except (GraphRejected, RegistryRejected):
         raise BindingRejected('npm registry graph unavailable or rejected') from None
+
+
+def _require_matching_registry_edges(registry, packages, expected):
+    for checked in registry.entries:
+        entry = checked.entry
+        declared = packages[(entry.package, entry.version)].dependencies
+        _require(isinstance(declared, tuple) and declared == tuple(sorted(expected[entry])),
+                 'Registry and locked dependency edges differ')
+
+
+@dataclass(frozen=True)
+class CargoRegistryGraph:
+    graph: DeclaredCargoGraph
+    registry: RegistryBinding
+
+
+def inspect_cargo_registry_graph(manifest, lock, *, lookup=None):
+    """Fresh canonical Cargo declaration correlation, never installation approval."""
+    try:
+        graph = inspect_cargo_edges(manifest, lock)
+        _require(lookup is None or callable(lookup), 'Registry lookup must be callable')
+        packages = {}
+
+        def declarations(ecosystem, name, version):
+            record = (fetch_cargo_declared_package(name, version) if lookup is None
+                      else lookup(ecosystem, name, version))
+            _require(isinstance(record, CargoPackageEvidence), 'Invalid Cargo package evidence')
+            packages[(name, version)] = record
+            return record.declaration
+
+        registry = inspect_locked_registry('cargo', manifest, lock, lookup=declarations)
+        _require(graph.inventory == registry.inventory, 'Graph and registry inputs differ')
+        outgoing = {node: set() for node in graph.nodes}
+        for parent, child in graph.edges:
+            outgoing[parent].add(child)
+        expected = {}
+        for checked in registry.entries:
+            entry = checked.entry
+            key = (entry.package, entry.version)
+            record = packages[key]
+            _require(type(record.version_id) is int and record.version_id > 0
+                     and record.dependency_endpoint == metadata_endpoint('cargo', *key) + '/dependencies',
+                     'Cargo dependency identity/endpoint mismatch')
+            retrieved = validate_check_clock(record.dependencies_retrieved_at)
+            _require(retrieved >= validate_check_clock(checked.evidence.registry.retrieved_at),
+                     'Cargo dependency clock mismatch')
+            expected[entry] = outgoing[key]
+        _require_matching_registry_edges(registry, packages, expected)
+        return CargoRegistryGraph(graph, registry)
+    except BindingRejected:
+        raise
+    except (GraphRejected, RegistryRejected, MetadataRejected):
+        raise BindingRejected('Cargo registry graph unavailable or rejected') from None

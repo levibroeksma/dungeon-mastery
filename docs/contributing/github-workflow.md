@@ -7,8 +7,10 @@ branch decision; it does not change release grouping or activate infrastructure.
 ## Before work and every mutation
 
 Read the selected task, current specification and approved scope notes. Check
-existing issues/PRs to avoid duplicate work. Prerequisite implementations must
-have been human-merged into the persistent base before dependent implementation.
+existing issues/PRs to avoid duplicate work. Independent work starts from the persistent base. Under the owner's later
+stacked-PR decision, dependent work may start from its real prerequisite branch;
+parent human merge and verified retarget/freshness are required before child
+merge readiness.
 Preserve other work and do not switch a shared GitHub account.
 
 Follow [identity setup](../../tooling/identity.md), then run
@@ -25,8 +27,10 @@ never fall back to another identity or bypass a hook.
 - Start from current `main` during this foundation stage. Normal work targets
   `develop` only after it is introduced and its protection is verified; accepted
   release PRs target `main`. Do not create develop merely to open the next PR.
-- Never target another work branch. Independent PRs may share a persistent base;
-  dependent implementation waits for prerequisite human merges.
+- Independent PRs share the appropriate persistent base. Dependent child PRs may
+  target their real prerequisite work branch under the owner's later decision;
+  use the dependent lifecycle below. This supersedes the earlier blanket ban
+  on work-branch bases and waiting before dependent implementation.
 - Before review readiness, recheck the actual base, prerequisite ancestry,
   scoped diff, exact commit identities, zero commits behind the target and all
   required checks. A check that passed before a head/base change is not proof
@@ -40,6 +44,41 @@ never fall back to another identity or bypass a hook.
   and authenticated actions remain exact. If rewriting the owned work head is necessary,
   verify its remote SHA and use an explicit force-with-lease. Never force-push
   main/develop or overwrite another contributor's changes.
+
+## Dependent PR lifecycle
+
+1. Record the parent PR, its verified current revision, intended persistent root
+   (main during foundation) and child-only specification/diff. Start in an
+   isolated child worktree and base its PR on that real prerequisite branch.
+   Keep the child draft while its parent is unmerged. Do not reference an
+   unrelated peer branch as a shortcut or treat its work as owner acceptance.
+2. The owner reviews/merges parents top-down toward the intended integration
+   branch. Never merge a child into its temporary work-parent branch. Automatic
+   head deletion remains enabled; agents neither merge nor enable auto-merge.
+3. GitHub [documents automatic retarget after deleting a merged PR head](https://github.com/github/docs/blob/main/data/reusables/pull_requests/retargeted-on-branch-deletion.md):
+   open same-repository PRs based on that deleted head move to the merged
+   parent's base, not unconditionally to the default branch. Inspect actual
+   parent merge, cleanup and child base; do not assume arbitrary deletion or
+   a closed/fork PR follows this path. Multi-level stacks need the same check
+   at each parent merge.
+4. Verify the child's intended persistent target live ref, prerequisite result,
+   child-only diff and current-head CI before marking it ready. A passing check
+   from the old base/head is not current evidence. Squash/rebase parent merges
+   may leave parent commits in child history: use verified-identity local
+   rebase --onto from the recorded parent boundary when needed, inspect the
+   resulting scoped diff, and use an explicit remote-SHA lease only on the owned
+   child branch if rewriting. Preserve others' work; never force main/develop.
+5. If GitHub did not retarget, explicitly retarget an open child to the verified
+   intended base. If it closed unmerged, open a replacement preserving its work
+   and incident evidence. Do not blindly restore/delete branches or claim a
+   merge occurred. Revalidate identity before every GitHub/ref mutation.
+
+The current platform-signed integration exception in Project identity supports
+persistent main/develop bases only. Use verified-identity local merge/rebase for
+work-parent refreshes until a separate scoped CI change supports them; do not
+claim GitHub Update branch is universally supported for a child. ID registry
+PR validation still uses current main and keeps source IDs pending; a stacked
+PR does not publish final IDs. Neither restriction authorizes a gate bypass.
 
 ## Issues, labels and milestones
 

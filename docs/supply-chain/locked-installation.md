@@ -21,7 +21,7 @@ python3 tooling/dependency_install.py cargo \
   --manifest-sha256 REVIEWED_MANIFEST_SHA256 --lock-sha256 REVIEWED_LOCK_SHA256
 ```
 
-The placeholder hashes fail validation. npm/Cargo must already exist and satisfy
+The placeholder hashes fail validation. This profile currently supports Linux. npm/Cargo must already exist and satisfy
 the toolchain policy. Cargo and rustc must resolve to physical toolchain binaries,
 not rustup shims. The gate fetches current canonical metadata, verifies the entire
 supported locked graph/age/source, then downloads and checks exact archive bytes.

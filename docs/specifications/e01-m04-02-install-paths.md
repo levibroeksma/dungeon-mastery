@@ -23,12 +23,12 @@ stay blocked until the end test and this evidence receive owner review.
   `npm ci --offline --ignore-scripts --no-audit --no-fund --bin-links=false`.
   Cargo uses generated verified directory sources and
   `cargo fetch --frozen --offline --locked`, then `cargo metadata` with the same
-  frozen/offline/locked flags. No package scripts, compiler, build scripts or
-  procedural macros run. Preinstalled tool version probes occur after proof.
+  frozen/offline/locked flags. No package compilation, install/build scripts or procedural macros run;
+  Cargo may query the trusted preinstalled rustc for version/cfg metadata. Preinstalled tool version probes occur after proof.
 - **INSTALL-4:** Publish a new dependency-only workspace only after native success
   and unchanged staged inputs. Record exact input hashes, archive identity/hashes,
   registry endpoint/publication/check times, fixed mode, platform and actual
-  native/Python versions. Changed inputs invalidate reuse. Repeated unchanged
+  native/Python versions and gate source hash. Changed inputs invalidate reuse. Repeated unchanged
   inputs reuse exact locked versions, not a floating resolver; fresh metadata
   and fresh isolated caches are required, not stale offline approval.
 - **INSTALL-5:** Local and CI use the same function/command boundary. Generate
@@ -41,7 +41,7 @@ stay blocked until the end test and this evidence receive owner review.
 
 ## Supported profile and limits
 
-The existing conservative exact-pin graph readers remain authoritative. Root npm
+The existing conservative exact-pin graph readers remain authoritative. Only Linux is currently supported. Root npm
 allows name/version and normal/dev exact declarations; optional dependencies and
 platform-dependent archives are rejected. Root Cargo allows name/version/edition
 and normal/dev/build exact declarations, without options/features/targets or
@@ -64,8 +64,9 @@ entry point and provide reviewed hashes, rather than calling installers directly
 Registry freshness depends on the system UTC clock and HTTPS trust; it is not
 publisher attestation. Requests have 15-second socket timeouts, not a total
 wall-clock download deadline. Bounds are 2 MiB per input, 16 MiB per compressed
-archive, 64 MiB total compressed/expanded data, 128 locked locations and 5,000
-archive members per package. Native processes have a 120-second command timeout;
+archive, 64 MiB aggregate compressed archives and extracted file payloads, a separate
+64 MiB cap per complete decompressed tar stream (including metadata), 128 locked
+locations and 5,000 archive members per package. Native processes have a 120-second command timeout;
 output is stored privately on disk and rejected above 2 MiB after exit. These
 limits can reject legitimate packages. No vulnerability acceptance, wider feature
 coverage, general Cargo build mode or root framework/package changes are claimed.

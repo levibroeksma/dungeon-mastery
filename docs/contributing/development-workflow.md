@@ -71,6 +71,9 @@ limitations. If no separate agent is available, perform an explicit coordinator
 review and disclose that it is not independent acceptance. Fix material findings,
 verify changes and retain the owner's final PR review/merge action.
 
+Use the [review checklist and evidence procedure](review-procedure.md) for the
+six review axes, finding dispositions and a reproducible worked regression log.
+
 ## 5. Verify and publish with evidence
 
 Run checks that prove the changed criteria at the current revision, read results

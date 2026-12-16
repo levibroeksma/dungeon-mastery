@@ -34,6 +34,15 @@ def _require_reachable(root, outgoing):
     _require(reached == set(outgoing), 'Unreachable locked entries')
 
 
+def read_cargo_exact_pin(name, requirement):
+    """Pure explicit Cargo pin check shared by local and registry declarations."""
+    _require(isinstance(requirement, str) and requirement.startswith('='),
+             'Cargo dependencies require exact pins')
+    version = requirement[1:]
+    validate_exact_candidate(name, version)
+    return version
+
+
 def _root_pins(manifest):
     _require(not any(k in manifest for k in ('features', 'target')),
              'Cargo feature/target selection unsupported')
@@ -43,10 +52,7 @@ def _root_pins(manifest):
             if isinstance(declaration, dict):
                 _require(declaration.keys() == {'version'}, 'Cargo dependency options unsupported')
                 declaration = declaration['version']
-            _require(isinstance(declaration, str) and declaration.startswith('='),
-                     'Cargo root dependencies require exact pins')
-            version = declaration[1:]
-            validate_exact_candidate(name, version)
+            version = read_cargo_exact_pin(name, declaration)
             pins.add((name, version))
     return pins
 

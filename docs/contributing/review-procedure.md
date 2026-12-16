@@ -61,3 +61,6 @@ and dependencies. Do not duplicate templates or build a reporting dashboard.
 Follow the [branch lifecycle](github-workflow.md#dependent-pr-lifecycle): green
 child tests do not replace parent human merges, observed retarget or current CI.
 Only the owner accepts/merges; no agent merge, auto-merge or protection bypass.
+
+For out-of-scope observations and lightweight evaluation, use the
+[finding procedure](findings.md); recording an issue does not authorize a fix.

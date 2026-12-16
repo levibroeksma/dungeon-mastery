@@ -1,0 +1,29 @@
+name: Dependency metadata tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  metadata:
+    name: Dependency metadata tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REVISION: ${{ github.sha }}
+    steps:
+      - name: Read immutable revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' clone --quiet --no-checkout https://github.com/levibroeksma/dungeon-mastery.git repository
+          cd repository
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet origin "$REVISION"
+          git checkout --quiet --detach "$REVISION"
+      - name: Test metadata core without downloading packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 -m unittest discover -s tooling/tests -p 'test_dependency*.py' -v

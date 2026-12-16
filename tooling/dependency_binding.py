@@ -1,0 +1,73 @@
+"""Compare present locked entries with registry declarations; never install approval."""
+from dataclasses import dataclass
+
+from dependency_metadata import (MetadataRejected, VersionMetadata, validate_check_clock,
+                                 validate_publication_time)
+from dependency_locks import (LockInventory, LockedEntry, DeclaredArtifact, LockRejected,
+                              read_npm_lock, read_cargo_lock)
+from dependency_registry import (RegistryEvidence, RegistryArtifactEvidence, RegistryRejected,
+                                 fetch_declared_artifact, metadata_endpoint)
+
+
+class BindingRejected(ValueError):
+    """No successful complete comparison exists for the supplied locked inputs."""
+
+
+@dataclass(frozen=True)
+class CheckedLockEntry:
+    entry: LockedEntry
+    evidence: RegistryArtifactEvidence
+
+
+@dataclass(frozen=True)
+class RegistryBinding:
+    inventory: LockInventory
+    entries: tuple
+
+
+def _require(value, message):
+    if not value:
+        raise BindingRejected(message)
+
+
+def inspect_locked_registry(ecosystem, manifest, lock, *, lookup=None):
+    """Fresh default lookup; injected lookup is a test seam, not stored approval.
+
+    Examines every present location, not resolution/graph completeness. No
+    artifact bytes are fetched or verified and no installer is called.
+    """
+    try:
+        _require(isinstance(ecosystem, str) and ecosystem in ('npm', 'cargo'),
+                 'Unsupported locked ecosystem')
+        parser = read_npm_lock if ecosystem == 'npm' else read_cargo_lock
+        inventory = parser(manifest, lock)
+        _require(lookup is None or callable(lookup), 'Registry lookup must be callable')
+        fetch = fetch_declared_artifact if lookup is None else lookup
+        origin = 'https://registry.npmjs.org' if ecosystem == 'npm' else 'https://crates.io'
+        seen, checked = {}, []
+        for entry in inventory.records:
+            key = (entry.package, entry.version)
+            if key not in seen:
+                seen[key] = fetch(ecosystem, *key)
+            evidence = seen[key]
+            _require(isinstance(evidence, RegistryArtifactEvidence)
+                     and isinstance(evidence.registry, RegistryEvidence)
+                     and isinstance(evidence.registry.metadata, VersionMetadata)
+                     and isinstance(evidence.artifact, DeclaredArtifact), 'Invalid registry evidence')
+            _require(evidence.registry.endpoint == metadata_endpoint(ecosystem, *key),
+                     'Registry metadata endpoint mismatch')
+            metadata = evidence.registry.metadata
+            _require((metadata.ecosystem, metadata.package, metadata.version, metadata.registry_url)
+                     == (ecosystem, entry.package, entry.version, origin), 'Registry identity mismatch')
+            retrieved = validate_check_clock(evidence.registry.retrieved_at)
+            _require(validate_check_clock(metadata.checked_at) == retrieved, 'Registry clock mismatch')
+            published = validate_check_clock(metadata.published_at)
+            validate_publication_time(published.isoformat(), retrieved)
+            _require((evidence.artifact.source, evidence.artifact.integrity)
+                     == (entry.source, entry.declared_integrity), 'Registry and locked declarations differ')
+            checked.append(CheckedLockEntry(entry, evidence))
+        return RegistryBinding(inventory, tuple(checked))
+    except BindingRejected:
+        raise
+    except (LockRejected, RegistryRejected, MetadataRejected):
+        raise BindingRejected('Locked registry comparison unavailable or rejected') from None

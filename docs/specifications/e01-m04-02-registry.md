@@ -20,14 +20,16 @@ their predicates or importing private helpers. No installer/resolver.
 | REG-3 | Response differs | Reject every redirect before following, unexpected final URL, non-200, wrong media/charset/encoding, oversized or malformed length/body |
 | REG-4 | JSON/errors | Reject malformed/non-object/duplicate-key/non-finite JSON and transport errors with typed sanitized failures, no response body/secret/exception text |
 | REG-5 | Metadata received | Apply existing candidate/publication/48-hour checks using aware real UTC retrieval time; evidence binds endpoint, time and immutable selected-version metadata |
-| REG-6 | Verification completes | Hermetic tests prove request/failure behavior; no live calls, packages, resolver, complete-graph or installation authorization claim |
+| REG-6 | Verification completes | Hermetic CI proves request/failure behavior without live network; separately reported metadata-only observations grant no package, resolver, complete-graph or installation approval |
 
 ## Bounds and evidence
 
-Requests use a 15-second socket timeout and a 2 MiB body cap; missing length still
-uses a bounded read. The socket timeout is not a whole-lookup wall-clock deadline.
+Requests use a 15-second socket timeout, a 16 MiB canonical npm packument cap
+and a 2 MiB Cargo/default cap; missing length still uses the selected bounded read.
+The [budget amendment](e01-m04-02-npm-metadata-budget.md) records the current
+per-origin decision; the original slice evidence below remains historical. The socket timeout is not a whole-lookup wall-clock deadline.
 Oversized npm packuments and unsupported legacy name forms fail closed rather
-than silently expanding limits. No redirect, retry, cache or alternate mirror.
+than automatically expanding limits. No redirect, retry, cache or alternate mirror.
 A captured/injected clock supports deterministic tests; production defaults to
 real aware UTC. A backward clock rejects the lookup. Source evidence trusts the
 normal HTTPS/proxy/CA boundary; no independent registry signature proof is added.

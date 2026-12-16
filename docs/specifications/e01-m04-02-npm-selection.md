@@ -25,7 +25,8 @@ metadata and tarballs only; actual npm exercises the production install function
 CI runs both the boundary suite and this native case. Record commands/results and
 independent review in the PR; preserve the full #15 acceptance gap.
 
-The 2 MiB metadata cap is unchanged. A metadata-only TypeScript packument request
+At this selection slice, the 2 MiB metadata cap was unchanged. For the later
+per-origin proposal, see the [metadata budget amendment](e01-m04-02-npm-metadata-budget.md). A metadata-only TypeScript packument request
 was blocked by it; a GET-header observation reported 16,068,406 bytes without
 reading that body. This establishes a separate transport limitation, not permission
 to raise the bound, trust abbreviated metadata, install a compiler or infer age.

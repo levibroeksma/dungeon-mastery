@@ -14,22 +14,61 @@ the right moment is not an acceptable prerequisite for merging a PR.
 The owner requires merged work branches to be deleted automatically. GitHub
 already closes a PR when it is merged; branches are deleted rather than closed.
 
-## Decision
+## Latest owner decision — dependent stacks
+
+The owner subsequently authorized dependent implementation and child PRs based
+on the real prerequisite work branch. This supersedes this ADR's earlier blanket
+no-temporary-base and wait-for-prerequisite-merge implementation rules. Independent
+work still targets the persistent integration branch; agents still never merge.
+Children stay draft until their parent is human-merged and the resulting child
+base/diff/checks are verified. Parents are human-merged top-down toward main or
+the approved develop; never merge a child into its work-parent branch.
+
+GitHub's [documented branch-deletion retarget behavior](https://github.com/github/docs/blob/main/data/reusables/pull_requests/retargeted-on-branch-deletion.md)
+applies when a head branch is deleted **after its PR is merged**: open PRs in the
+same repository whose base is that deleted head are retargeted to the merged
+parent PR's base. That destination is not necessarily the default branch. This
+is not a guarantee for arbitrary branch deletion, closed PRs, forks or a
+squash/rebase-clean child history. Earlier closed #2 remains incident evidence;
+its closure must not be generalized into a universal no-stacks rule.
+
+Record the parent PR/revision, intended persistent root and child-only scope.
+After human parent merge, inspect the actual parent merge, deleted head and
+child retarget. Verify the intended persistent base's live tip, scoped diff and
+actual current-head CI. If retarget did not happen, explicitly retarget the
+still-open child after checking the parent/root; recover a closed unmerged child
+with a replacement PR preserving its work. Do not blindly restore/delete branches
+or fabricate an acceptance result. Squash/rebase parent merges may require a
+verified child rebase --onto using the recorded parent boundary so parent work
+is not replayed. Any necessary rewrite uses an explicit lease on the owned
+child head only; never force-push main/develop.
+
+The existing signed GitHub integration exception verifies persistent bases only.
+Until separately specified/tested CI support exists, use verified-identity local
+merge/rebase for work-parent refreshes; do not claim GitHub Update branch works
+for all stacked children. Identifier PR CI still checks against main; pending
+source IDs are not allocated until main CI. See the [dependent lifecycle](../contributing/github-workflow.md#dependent-pr-lifecycle).
+
+## Decision (as amended above)
 
 | Change | PR base | Head branch lifecycle |
 | --- | --- | --- |
-| Current bootstrap/foundation setup | `main` | Short-lived work branch; delete after human merge |
+| Independent bootstrap/foundation work | `main` | Short-lived work branch; delete after human merge |
+| Dependent child while parent is open | Real prerequisite work branch; record intended persistent root | Draft; top-down parent human merge, then verify retarget/freshness |
 | Normal work once `develop` exists and is protected | `develop` | Short-lived work branch; delete after human merge |
 | Accepted release from development | `main` | `develop` persists; protect against deletion |
 
 - `main` and the future `develop` are persistent integration branches. Do not
   create `develop` or change the default branch solely to repair this incident.
-- PRs must never target a temporary work branch. No stacked PR bases, even for
-  documentation or a small dependency. Independent PRs may share a persistent
-  base; dependent implementation waits for its prerequisite's human merge.
-- Start the next dependent branch from the updated persistent base. Before
-  opening a PR, verify its base exists, is `main` or the approved `develop`,
-  contains the prerequisite, and its diff contains only the intended change.
+- Independent PRs target persistent integration branches. Dependent child PRs may
+  target their real prerequisite work branch under the latest owner decision.
+  Record parent/revision/root and child-only scope; keep children draft until
+  parent human merge plus retarget/freshness/check verification. Concurrent
+  independent work does not require waiting for unrelated PRs.
+- Before opening any PR, verify its actual base exists, prerequisite relationship
+  and bounded diff. Before child readiness, verify the intended persistent root
+  and live ancestry after the parent's human merge. Agent completion is not
+  acceptance and no child may be merged into a temporary work-parent.
 - The owner alone reviews and merges. Keep auto-merge disabled. Automatic
   branch deletion runs after that human merge; it does not authorize merging.
 - A PR branch must be up to date with its persistent target before merge, and
@@ -125,16 +164,17 @@ the agent. This follow-up supersedes the earlier incomplete observations.
 
 GitHub rejected retargeting closed PR #2 with HTTP 422: "Cannot change the base
 branch of a closed pull request." Preserve that PR as incident history and
-open a replacement bootstrap PR from the surviving head to `main`. Review its
+open a replacement bootstrap PR from the surviving head to `main` (the recovery
+used for this historical incident). Review its
 diff and rerun checks. Do not recreate the deleted identity branch just to keep
 the old stacked arrangement alive. No lost work and no autonomous merge.
 The bootstrap was human-reviewed and merged in
 [replacement PR #35](https://github.com/levibroeksma/dungeon-mastery/pull/35) to `main`;
 its temporary head was then automatically deleted.
 
-This favors a short review dependency queue over stacked reviews. The tradeoff
-is waiting for prerequisite merges; cleanup no longer needs coordinated manual
-retargeting. The approved `work → develop → main` release direction is retained.
+The initial recovery favored a short review dependency queue; the later owner
+decision above now permits dependent stacks with top-down human merges and
+verified retarget/cleanup. Do not assume cleanup alone establishes child readiness. The approved `work → develop → main` release direction is retained.
 No additional integration branches, services, paid tooling or deployment added.
 
 Related tasks: E01-M01-06 (#8), E01-M06-01 (#31), bootstrap E01-M01-01 (#3).

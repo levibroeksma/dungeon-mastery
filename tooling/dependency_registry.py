@@ -18,7 +18,8 @@ from dependency_locks import (DeclaredArtifact, LockRejected, CARGO_REGISTRY_SOU
                               validate_declared_artifact)
 
 TIMEOUT = 15
-MAX_BYTES = 2 * 1024 * 1024
+MAX_BYTES = 2 * 1024 * 1024  # Cargo and the default metadata budget.
+MAX_NPM_BYTES = 16 * 1024 * 1024
 _NPM_PART = r'[a-z0-9][a-z0-9._-]*'
 _NPM_NAME = re.compile(rf'(?:{_NPM_PART}|@{_NPM_PART}/{_NPM_PART})\Z')
 _CARGO_NAME = re.compile(r'[A-Za-z][A-Za-z0-9_-]*\Z')
@@ -78,6 +79,8 @@ def _invalid_constant(value):
 
 
 def _read_document(endpoint):
+    # Production endpoints come from metadata_endpoint; a response cannot raise its budget.
+    limit = MAX_NPM_BYTES if endpoint.startswith('https://registry.npmjs.org/') else MAX_BYTES
     request = Request(endpoint, headers={'Accept': 'application/json',
                                         'Accept-Encoding': 'identity',
                                         'User-Agent': 'Dungeon-Mastery-dependency-metadata'},
@@ -94,10 +97,10 @@ def _read_document(endpoint):
                  'Encoded registry response is unsupported')
         length = headers.get('Content-Length')
         if length is not None:
-            _require(re.fullmatch(r'[0-9]+', length) and int(length) <= MAX_BYTES,
+            _require(re.fullmatch(r'[0-9]+', length) and int(length) <= limit,
                      'Invalid or oversized registry response length')
-        body = response.read(MAX_BYTES + 1)
-        _require(isinstance(body, bytes) and len(body) <= MAX_BYTES,
+        body = response.read(limit + 1)
+        _require(isinstance(body, bytes) and len(body) <= limit,
                  'Registry response exceeds metadata limit')
         _require(length is None or len(body) == int(length), 'Registry response length mismatch')
     document = json.loads(body.decode('utf-8'), object_pairs_hook=_unique_object,

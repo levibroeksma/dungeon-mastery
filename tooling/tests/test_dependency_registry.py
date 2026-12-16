@@ -12,7 +12,7 @@ from urllib.request import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dependency_registry import (RegistryRejected, RejectRedirect, fetch_version_metadata,
-                                 MAX_BYTES, TIMEOUT)
+                                 MAX_BYTES, MAX_NPM_BYTES, TIMEOUT)
 
 NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
 PUBLISHED = '2026-12-01T00:00:00Z'
@@ -70,7 +70,7 @@ class RegistryChecks(unittest.TestCase):
         self.assertIsNone(request.get_header('Authorization'))
         self.assertIsNone(request.data)
         self.assertEqual(opener.open.call_args.kwargs['timeout'], TIMEOUT)
-        self.assertEqual(response.reads, [MAX_BYTES + 1])
+        self.assertEqual(response.reads, [MAX_NPM_BYTES + 1])
         self.assertTrue(response.closed)
         self.assertFalse(hasattr(evidence, 'safe_to_install'))
 
@@ -83,6 +83,7 @@ class RegistryChecks(unittest.TestCase):
                             url=CARGO.replace('1.2.3', '1.2.3%2Bbuild.1'))
         evidence, _ = self.lookup(response, ecosystem='cargo', version='1.2.3+build.1')
         self.assertEqual(evidence.metadata.ecosystem, 'cargo')
+        self.assertEqual(response.reads, [MAX_BYTES + 1])
 
     def test_invalid_identifiers_or_ecosystems_never_open_network(self):
         cases = [('git', 'example', '1.2.3'), ('npm', '../evil', '1.2.3'),
@@ -119,13 +120,13 @@ class RegistryChecks(unittest.TestCase):
             self.assertTrue(response.closed)
 
     def test_length_and_body_limits_fail_closed(self):
-        for length in [str(MAX_BYTES + 1), '-1', 'bad']:
+        for length in [str(MAX_NPM_BYTES + 1), '-1', 'bad']:
             response = Response(b'{}', headers={'Content-Length': length})
             with self.subTest(length=length), self.assertRaises(RegistryRejected):
                 self.lookup(response)
             self.assertEqual(response.reads, [])
         with self.assertRaises(RegistryRejected):
-            self.lookup(Response(b' ' * (MAX_BYTES + 1)))
+            self.lookup(Response(b' ' * (MAX_NPM_BYTES + 1)))
         with self.assertRaises(RegistryRejected):
             self.lookup(Response(b'{}', headers={'Content-Length': '5'}))
 

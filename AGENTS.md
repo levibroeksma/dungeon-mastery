@@ -7,9 +7,11 @@
   No product features before foundation readiness; do not invent requirements.
 - Read this file plus `AGENTS.md` files along the paths you own. Nested rules add
   scope detail; they cannot weaken these global controls. Sibling rules do not apply.
-- Load only relevant specifications, canonical rules and evidence. Use the
-  [context guide](docs/contributing/agent-instructions.md) for selection/handoffs;
-  do not load every language, ADR or historical task into each context.
+- When selecting task context or preparing a handoff, read the
+  [context guide](docs/contributing/agent-instructions.md). Load the relevant
+  specifications, canonical rules and evidence, not every linked document.
+- When editing agent-facing instructions, read the
+  [writing guide](docs/contributing/agent-writing.md). Keep existing safeguards authoritative.
 
 ## Identity and authorization
 

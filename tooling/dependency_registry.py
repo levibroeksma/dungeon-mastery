@@ -175,7 +175,7 @@ def fetch_npm_declared_package(package, version, *, clock=None):
     evidence, document = _lookup_version('npm', package, version, clock=clock)
     declaration = _declared_artifact('npm', version, evidence, document)
     try:
-        pins = read_npm_exact_pins(document['versions'][version])
+        pins = read_npm_exact_pins(document['versions'][version], include_dev=False)
         return NpmPackageEvidence(declaration, tuple(sorted(pins.items())))
     except (GraphRejected, MetadataRejected):
         raise RegistryRejected('npm dependency declarations unavailable or unsupported') from None

@@ -112,7 +112,7 @@ def _unpack(body, prefix):
 def _archive_manifest(ecosystem, entry, files, pins):
     if ecosystem == 'npm':
         manifest = json.loads(files['package.json'])
-        actual = set(read_npm_exact_pins(manifest).items())
+        actual = set(read_npm_exact_pins(manifest, include_dev=False).items())
         _require(not any(k in manifest for k in ('os', 'cpu', 'libc')),
                  'Platform-dependent npm archive unsupported')
         name, version = manifest.get('name'), manifest.get('version')
@@ -157,7 +157,7 @@ def _materialize(ecosystem, stage, packages, manifest, lock):
         (work / 'package-lock.json').write_bytes(lock)
         user, global_config = home / 'user.npmrc', home / 'global.npmrc'
         user.touch(); global_config.touch()
-        flags = ['--offline', '--ignore-scripts', '--no-audit', '--no-fund', '--bin-links=false',
+        flags = ['--offline', '--include=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--bin-links=false',
                  '--cache=' + str(stage / 'cache'), '--userconfig=' + str(user),
                  '--globalconfig=' + str(global_config), '--update-notifier=false']
         commands = []
@@ -310,6 +310,8 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
                            'published_at': c.evidence.registry.metadata.published_at.isoformat(),
                            'checked_at': c.evidence.registry.retrieved_at.isoformat()}
                           for e, _, _, m in packages for c in result.registry.entries if c.entry == e]}
+            if ecosystem == 'npm':
+                report['npm_selection'] = {'root_dev': True, 'installed_package_dev': False}
             (work / 'dependency-evidence.json').write_text(json.dumps(report, indent=2) + '\n')
             _require(not destination.exists(), 'Output appeared during installation')
             work.rename(destination)

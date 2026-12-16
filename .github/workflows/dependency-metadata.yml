@@ -62,3 +62,11 @@ jobs:
           test -x "${cargo_bins[0]}"
           export PATH="$(dirname "${cargo_bins[0]}"):$PATH"
           python3 tooling/tests/test_native_rust.py
+      - name: Prove selected root-dev and excluded publisher-dev npm behavior
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/tests/test_dependency_npm_selection.py

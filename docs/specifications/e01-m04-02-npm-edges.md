@@ -13,7 +13,7 @@ only: no filesystem, network, package manager, candidate resolver or artifact I/
 
 | Criterion | Required result |
 | --- | --- |
-| NPM-1 | Read every declared normal/dev/optional edge at root and present package entries; exact semantic-version pins only |
+| NPM-1 | Read normal/dev/optional root edges and normal/optional installed edges; selected pins must be exact; see [selection amendment](e01-m04-02-npm-selection.md) |
 | NPM-2 | Inspect a dependency at the declaring package's nested node_modules first, then each package ancestor and root; the first present candidate must have the exact name/version |
 | NPM-3 | Keep equal package/version entries at different locations distinct; support scoped names and terminate reachable cycles |
 | NPM-4 | Reject missing targets, nearest-version mismatch, conflicting pins, malformed declarations and unreachable entries |

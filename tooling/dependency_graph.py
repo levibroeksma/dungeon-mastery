@@ -1,8 +1,9 @@
-"""Check declared Cargo lock edges only; never resolution or install approval."""
+"""Check declared lock edges only; never resolution or install approval."""
 from dataclasses import dataclass
+import json
 import tomllib
 
-from dependency_locks import LockInventory, LockRejected, read_cargo_lock
+from dependency_locks import LockInventory, LockRejected, read_cargo_lock, read_npm_lock
 from dependency_metadata import MetadataRejected, validate_exact_candidate
 
 
@@ -21,6 +22,16 @@ class DeclaredCargoGraph:
 def _require(condition, message):
     if not condition:
         raise GraphRejected(message)
+
+
+def _require_reachable(root, outgoing):
+    reached, pending = set(), [root]
+    while pending:
+        node = pending.pop()
+        if node not in reached:
+            reached.add(node)
+            pending.extend(outgoing[node] - reached)
+    _require(reached == set(outgoing), 'Unreachable locked entries')
 
 
 def _root_pins(manifest):
@@ -77,15 +88,71 @@ def inspect_cargo_edges(manifest, lock):
                 edges.add(edge)
                 outgoing[parent].add(child)
         _require(outgoing[root] == _root_pins(m), 'Cargo root pins and edges differ')
-        reached, pending = set(), [root]
-        while pending:
-            node = pending.pop()
-            if node not in reached:
-                reached.add(node)
-                pending.extend(outgoing[node] - reached)
-        _require(reached == nodes, 'Unreachable Cargo locked entries')
+        _require_reachable(root, outgoing)
         return DeclaredCargoGraph(inventory, root, tuple(sorted(nodes)), tuple(sorted(edges)))
     except GraphRejected:
         raise
     except (LockRejected, MetadataRejected, ValueError, UnicodeError, RecursionError):
         raise GraphRejected('Cargo declared graph malformed or unsupported') from None
+
+
+@dataclass(frozen=True)
+class DeclaredNpmGraph:
+    inventory: LockInventory
+    root: tuple
+    nodes: tuple
+    edges: tuple
+
+
+def _npm_pins(entry):
+    unsupported = ('peerDependencies', 'peerDependenciesMeta', 'bundleDependencies',
+                   'bundledDependencies', 'workspaces', 'overrides')
+    _require(not any(key in entry for key in unsupported), 'Unsupported npm edge semantics')
+    pins = {}
+    for group in ('dependencies', 'devDependencies', 'optionalDependencies'):
+        declarations = entry.get(group, {})
+        _require(isinstance(declarations, dict), 'Malformed npm edge declarations')
+        for name, version in declarations.items():
+            validate_exact_candidate(name, version)
+            _require(name not in pins or pins[name] == version, 'Conflicting npm exact pins')
+            pins[name] = version
+    return pins
+
+
+def _npm_target(parent, name, records):
+    while True:
+        location = (parent + '/' if parent else '') + 'node_modules/' + name
+        if location in records:
+            return records[location]
+        if not parent:
+            raise GraphRejected('Missing npm locked edge')
+        parent = parent.rsplit('/node_modules/', 1)[0] if '/node_modules/' in parent else ''
+
+
+def inspect_npm_edges(manifest, lock):
+    """Inspect exact declared npm locations only; never select versions or install."""
+    try:
+        inventory = read_npm_lock(manifest, lock)
+        # The shared reader has already checked byte bounds, JSON keys and source syntax.
+        m, data = json.loads(manifest), json.loads(lock)
+        _npm_pins(m)
+        root = ('', m.get('name'), m.get('version'))
+        validate_exact_candidate(root[1], root[2])
+        records = {record.location: record for record in inventory.records}
+        edges = set()
+        for parent, entry in data['packages'].items():
+            for name, version in _npm_pins(entry).items():
+                target = _npm_target(parent, name, records)
+                _require((target.package, target.version) == (name, version),
+                         'Nearest npm locked candidate differs')
+                edges.add((parent, target.location))
+        outgoing = {location: set() for location in data['packages']}
+        for parent, child in edges:
+            outgoing[parent].add(child)
+        _require_reachable('', outgoing)
+        nodes = (root, *sorted((r.location, r.package, r.version) for r in inventory.records))
+        return DeclaredNpmGraph(inventory, root, nodes, tuple(sorted(edges)))
+    except GraphRejected:
+        raise
+    except (LockRejected, MetadataRejected, ValueError, UnicodeError, RecursionError):
+        raise GraphRejected('npm declared graph malformed or unsupported') from None

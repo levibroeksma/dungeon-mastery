@@ -8,6 +8,10 @@ Pocock and Superpowers references and records availability/licence limitations.
 It is rationale, not an alternative workflow. Owner review/merge remains pending
 for this proposal. No external skill/tool installation is required.
 
+For splitting approved criteria into bounded tasks and dependent PRs, use the
+[task-decomposition procedure](task-breakdown.md) and its technical example.
+This guide remains the primary implementation/debug/review workflow.
+
 ## 1. Establish the task and specification
 
 Read the live issue/PR, current owner decisions, applicable source instructions

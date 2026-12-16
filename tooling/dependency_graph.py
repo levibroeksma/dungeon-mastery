@@ -104,7 +104,9 @@ class DeclaredNpmGraph:
     edges: tuple
 
 
-def _npm_pins(entry):
+def read_npm_exact_pins(entry):
+    """Pure supported declaration check, not registry authenticity or install proof."""
+    _require(isinstance(entry, dict), 'Expected npm declaration object')
     unsupported = ('peerDependencies', 'peerDependenciesMeta', 'bundleDependencies',
                    'bundledDependencies', 'workspaces', 'overrides')
     _require(not any(key in entry for key in unsupported), 'Unsupported npm edge semantics')
@@ -135,13 +137,13 @@ def inspect_npm_edges(manifest, lock):
         inventory = read_npm_lock(manifest, lock)
         # The shared reader has already checked byte bounds, JSON keys and source syntax.
         m, data = json.loads(manifest), json.loads(lock)
-        _npm_pins(m)
+        read_npm_exact_pins(m)
         root = ('', m.get('name'), m.get('version'))
         validate_exact_candidate(root[1], root[2])
         records = {record.location: record for record in inventory.records}
         edges = set()
         for parent, entry in data['packages'].items():
-            for name, version in _npm_pins(entry).items():
+            for name, version in read_npm_exact_pins(entry).items():
                 target = _npm_target(parent, name, records)
                 _require((target.package, target.version) == (name, version),
                          'Nearest npm locked candidate differs')

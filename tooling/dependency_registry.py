@@ -12,6 +12,8 @@ from dependency_metadata import (MetadataRejected, VersionMetadata,
                                  validate_exact_candidate, validate_check_clock,
                                  validate_npm_version, validate_cargo_version)
 
+from dependency_graph import GraphRejected, read_npm_exact_pins
+
 from dependency_locks import (DeclaredArtifact, LockRejected, CARGO_REGISTRY_SOURCE,
                               validate_declared_artifact)
 
@@ -141,9 +143,8 @@ def fetch_version_metadata(ecosystem, package, version, *, clock=None):
     return evidence
 
 
-def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
-    """Bind age and declared artifact fields to one metadata response, never bytes."""
-    evidence, document = _lookup_version(ecosystem, package, version, clock=clock)
+def _declared_artifact(ecosystem, version, evidence, document):
+    package = evidence.metadata.package
     try:
         if ecosystem == 'npm':
             dist = document['versions'][version]['dist']
@@ -155,3 +156,26 @@ def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
         return RegistryArtifactEvidence(evidence, artifact)
     except (KeyError, TypeError, LockRejected):
         raise RegistryRejected('Registry artifact declaration unavailable or unsupported') from None
+
+
+@dataclass(frozen=True)
+class NpmPackageEvidence:
+    declaration: RegistryArtifactEvidence
+    dependencies: tuple
+
+
+def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
+    """Bind age and declared artifact fields to one metadata response, never bytes."""
+    evidence, document = _lookup_version(ecosystem, package, version, clock=clock)
+    return _declared_artifact(ecosystem, version, evidence, document)
+
+
+def fetch_npm_declared_package(package, version, *, clock=None):
+    """One response for npm identity, age, artifact and supported exact edge pins."""
+    evidence, document = _lookup_version('npm', package, version, clock=clock)
+    declaration = _declared_artifact('npm', version, evidence, document)
+    try:
+        pins = read_npm_exact_pins(document['versions'][version])
+        return NpmPackageEvidence(declaration, tuple(sorted(pins.items())))
+    except (GraphRejected, MetadataRejected):
+        raise RegistryRejected('npm dependency declarations unavailable or unsupported') from None

@@ -5,8 +5,10 @@ from dependency_metadata import (MetadataRejected, VersionMetadata, validate_che
                                  validate_publication_time)
 from dependency_locks import (LockInventory, LockedEntry, DeclaredArtifact, LockRejected,
                               read_npm_lock, read_cargo_lock)
+from dependency_graph import DeclaredNpmGraph, GraphRejected, inspect_npm_edges
 from dependency_registry import (RegistryEvidence, RegistryArtifactEvidence, RegistryRejected,
-                                 fetch_declared_artifact, metadata_endpoint)
+                                 fetch_declared_artifact, metadata_endpoint, NpmPackageEvidence,
+                                 fetch_npm_declared_package)
 
 
 class BindingRejected(ValueError):
@@ -71,3 +73,42 @@ def inspect_locked_registry(ecosystem, manifest, lock, *, lookup=None):
         raise
     except (LockRejected, RegistryRejected, MetadataRejected):
         raise BindingRejected('Locked registry comparison unavailable or rejected') from None
+
+
+@dataclass(frozen=True)
+class NpmRegistryGraph:
+    graph: DeclaredNpmGraph
+    registry: RegistryBinding
+
+
+def inspect_npm_registry_graph(manifest, lock, *, lookup=None):
+    """Fresh npm graph/declaration evidence, never installation approval."""
+    try:
+        graph = inspect_npm_edges(manifest, lock)
+        _require(lookup is None or callable(lookup), 'Registry lookup must be callable')
+        packages = {}
+
+        def declarations(ecosystem, name, version):
+            record = (fetch_npm_declared_package(name, version) if lookup is None
+                      else lookup(ecosystem, name, version))
+            _require(isinstance(record, NpmPackageEvidence), 'Invalid npm package evidence')
+            packages[(name, version)] = record
+            return record.declaration
+
+        registry = inspect_locked_registry('npm', manifest, lock, lookup=declarations)
+        _require(graph.inventory == registry.inventory, 'Graph and registry inputs differ')
+        nodes = {location: (name, version) for location, name, version in graph.nodes}
+        outgoing = {location: set() for location in nodes}
+        for parent, child in graph.edges:
+            outgoing[parent].add(nodes[child])
+        for checked in registry.entries:
+            entry = checked.entry
+            declared = packages[(entry.package, entry.version)].dependencies
+            _require(isinstance(declared, tuple)
+                     and declared == tuple(sorted(outgoing[entry.location])),
+                     'Registry and locked npm edges differ')
+        return NpmRegistryGraph(graph, registry)
+    except BindingRejected:
+        raise
+    except (GraphRejected, RegistryRejected):
+        raise BindingRejected('npm registry graph unavailable or rejected') from None

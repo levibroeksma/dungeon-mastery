@@ -26,4 +26,4 @@ jobs:
         run: |
           set -euo pipefail
           cd repository
-          python3 -m unittest discover -s tooling/tests -p test_dependency_metadata.py -v
+          python3 -m unittest discover -s tooling/tests -p 'test_dependency*.py' -v

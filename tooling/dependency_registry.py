@@ -1,0 +1,125 @@
+"""Bounded public registry metadata lookup, never an installation permit."""
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from http.client import HTTPException
+import json
+import re
+from urllib.error import URLError
+from urllib.parse import quote
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from dependency_metadata import (MetadataRejected, VersionMetadata,
+                                 validate_exact_candidate, validate_check_clock,
+                                 validate_npm_version, validate_cargo_version)
+
+TIMEOUT = 15
+MAX_BYTES = 2 * 1024 * 1024
+_NPM_PART = r'[a-z0-9][a-z0-9._-]*'
+_NPM_NAME = re.compile(rf'(?:{_NPM_PART}|@{_NPM_PART}/{_NPM_PART})\Z')
+_CARGO_NAME = re.compile(r'[A-Za-z][A-Za-z0-9_-]*\Z')
+
+
+class RegistryRejected(ValueError):
+    """Lookup cannot establish the bounded selected-version metadata proof."""
+
+
+@dataclass(frozen=True)
+class RegistryEvidence:
+    endpoint: str
+    retrieved_at: datetime
+    metadata: VersionMetadata
+
+
+class RejectRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _require(value, message):
+    if not value:
+        raise RegistryRejected(message)
+
+
+def _endpoint(ecosystem, package, version):
+    _require(isinstance(ecosystem, str) and ecosystem in ('npm', 'cargo'),
+             'Unsupported registry ecosystem')
+    validate_exact_candidate(package, version)
+    if ecosystem == 'npm':
+        _require(len(package) <= 214 and _NPM_NAME.fullmatch(package),
+                 'Unsupported npm package name')
+        return 'https://registry.npmjs.org/' + quote(package, safe='')
+    _require(len(package) <= 64 and _CARGO_NAME.fullmatch(package),
+             'Unsupported Cargo package name')
+    return 'https://crates.io/api/v1/crates/' + quote(package, safe='') + '/' + quote(version, safe='')
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        _require(key not in result, 'Duplicate metadata JSON key')
+        result[key] = value
+    return result
+
+
+def _invalid_constant(value):
+    raise RegistryRejected('Non-finite metadata JSON number')
+
+
+def _read_document(endpoint):
+    request = Request(endpoint, headers={'Accept': 'application/json',
+                                        'Accept-Encoding': 'identity',
+                                        'User-Agent': 'Dungeon-Mastery-dependency-metadata'},
+                      method='GET')
+    # Default HTTPSHandler retains TLS verification and inherited proxy/CA behavior.
+    with build_opener(RejectRedirect()).open(request, timeout=TIMEOUT) as response:
+        _require(response.status == 200 and response.geturl() == endpoint,
+                 'Unexpected registry response status or endpoint')
+        headers = response.headers
+        _require(headers.get_content_type() == 'application/json'
+                 and headers.get_content_charset() in (None, 'utf-8', 'utf8'),
+                 'Unsupported registry JSON media type or charset')
+        _require(headers.get('Content-Encoding', 'identity').strip().lower() == 'identity',
+                 'Encoded registry response is unsupported')
+        length = headers.get('Content-Length')
+        if length is not None:
+            _require(re.fullmatch(r'[0-9]+', length) and int(length) <= MAX_BYTES,
+                     'Invalid or oversized registry response length')
+        body = response.read(MAX_BYTES + 1)
+        _require(isinstance(body, bytes) and len(body) <= MAX_BYTES,
+                 'Registry response exceeds metadata limit')
+        _require(length is None or len(body) == int(length), 'Registry response length mismatch')
+    document = json.loads(body.decode('utf-8'), object_pairs_hook=_unique_object,
+                          parse_constant=_invalid_constant)
+    _require(isinstance(document, dict), 'Registry JSON must be an object')
+    return document
+
+
+def fetch_version_metadata(ecosystem, package, version, *, clock=None):
+    """GET metadata only. An injected test clock is not clock/provenance attestation.
+
+    Restricted name grammar and large-document rejection may block legitimate
+    candidates. No graph completeness, integrity or installation claim is made.
+    """
+    try:
+        endpoint = _endpoint(ecosystem, package, version)
+        _require(clock is None or callable(clock), 'Lookup clock must be callable')
+        now = clock if clock is not None else lambda: datetime.now(timezone.utc)
+        started = validate_check_clock(now())
+        document = _read_document(endpoint)
+        retrieved = validate_check_clock(now())
+        _require(retrieved >= started, 'Registry lookup clock moved backward')
+        if ecosystem == 'npm':
+            metadata = validate_npm_version(document, package=package, version=version,
+                                            registry_url='https://registry.npmjs.org',
+                                            checked_at=retrieved)
+        else:
+            metadata = validate_cargo_version(document, package=package, version=version,
+                                              registry_url='https://crates.io', checked_at=retrieved)
+        return RegistryEvidence(endpoint, retrieved, metadata)
+    except RegistryRejected:
+        raise
+    except MetadataRejected:
+        raise RegistryRejected('Selected registry metadata rejected') from None
+    except (OSError, URLError, HTTPException, ValueError, RecursionError):
+        # Never forward transport exception text, response bodies or credential URLs.
+        raise RegistryRejected('Registry metadata unavailable or malformed') from None

@@ -12,7 +12,7 @@ from dependency_metadata import (MetadataRejected, VersionMetadata,
                                  validate_exact_candidate, validate_check_clock,
                                  validate_npm_version, validate_cargo_version)
 
-from dependency_graph import GraphRejected, read_npm_exact_pins
+from dependency_graph import GraphRejected, read_npm_exact_pins, read_cargo_exact_pin
 
 from dependency_locks import (DeclaredArtifact, LockRejected, CARGO_REGISTRY_SOURCE,
                               validate_declared_artifact)
@@ -179,3 +179,66 @@ def fetch_npm_declared_package(package, version, *, clock=None):
         return NpmPackageEvidence(declaration, tuple(sorted(pins.items())))
     except (GraphRejected, MetadataRejected):
         raise RegistryRejected('npm dependency declarations unavailable or unsupported') from None
+
+
+@dataclass(frozen=True)
+class CargoPackageEvidence:
+    declaration: RegistryArtifactEvidence
+    dependencies: tuple
+    version_id: int
+    dependency_endpoint: str
+    dependencies_retrieved_at: datetime
+
+
+def _positive_id(value):
+    _require(type(value) is int and value > 0, 'Invalid registry version/dependency ID')
+    return value
+
+
+def _cargo_dependency_pins(document, version_id):
+    _require(document.keys() == {'dependencies'} and isinstance(document['dependencies'], list),
+             'Unsupported Cargo dependency response')
+    fields = {'id', 'version_id', 'crate_id', 'req', 'kind', 'optional',
+              'default_features', 'features', 'target', 'downloads'}
+    ids, declarations, pins = set(), set(), set()
+    for row in document['dependencies']:
+        _require(isinstance(row, dict) and row.keys() == fields, 'Malformed Cargo dependency row')
+        row_id = _positive_id(row['id'])
+        _require(row_id not in ids and _positive_id(row['version_id']) == version_id,
+                 'Duplicate dependency ID or mismatched Cargo version ID')
+        ids.add(row_id)
+        _require(row['kind'] in ('normal', 'dev', 'build') and row['optional'] is False
+                 and row['default_features'] is True and row['features'] == []
+                 and row['target'] is None and type(row['downloads']) is int
+                 and row['downloads'] >= 0, 'Unsupported Cargo dependency semantics')
+        name = row['crate_id']
+        version = read_cargo_exact_pin(name, row['req'])
+        metadata_endpoint('cargo', name, version)  # Validate the canonical target identifier only.
+        key = (name, version, row['kind'])
+        _require(key not in declarations, 'Duplicate Cargo dependency declaration')
+        declarations.add(key)
+        pins.add((name, version))
+    return tuple(sorted(pins))
+
+
+def fetch_cargo_declared_package(package, version, *, clock=None):
+    """Two bounded responses correlated by canonical endpoint and parent version ID."""
+    try:
+        evidence, document = _lookup_version('cargo', package, version, clock=clock)
+        declaration = _declared_artifact('cargo', version, evidence, document)
+        parent = document['version']
+        version_id = _positive_id(parent.get('id'))
+        _require(isinstance(parent.get('features'), dict) and not parent['features'],
+                 'Cargo version features unsupported')
+        endpoint = evidence.endpoint + '/dependencies'
+        dependencies = _read_document(endpoint)
+        now = clock if clock is not None else lambda: datetime.now(timezone.utc)
+        retrieved = validate_check_clock(now())
+        _require(retrieved >= evidence.retrieved_at, 'Cargo dependency clock moved backward')
+        pins = _cargo_dependency_pins(dependencies, version_id)
+        return CargoPackageEvidence(declaration, pins, version_id, endpoint, retrieved)
+    except RegistryRejected:
+        raise
+    except (GraphRejected, MetadataRejected, OSError, URLError, HTTPException,
+            ValueError, RecursionError, KeyError, TypeError):
+        raise RegistryRejected('Cargo dependency metadata unavailable or unsupported') from None

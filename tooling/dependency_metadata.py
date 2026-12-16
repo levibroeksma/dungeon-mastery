@@ -50,7 +50,8 @@ def _object(value):
     return value
 
 
-def _candidate(package, version):
+def validate_exact_candidate(package, version):
+    """Validate identifiers only; no existence or install authorization proof."""
     _require(isinstance(package, str) and bool(package) and package == package.strip()
              and not any(ord(c) < 32 or ord(c) == 127 for c in package),
              'Exact package name required')
@@ -71,7 +72,8 @@ def _origin(value, host):
     return 'https://' + host
 
 
-def _clock(value):
+def validate_check_clock(value):
+    """Normalize a supplied aware check instant; does not attest clock accuracy."""
     _require(isinstance(value, datetime) and value.tzinfo is not None
              and value.utcoffset() is not None, 'Timezone-aware check clock required')
     try:
@@ -96,9 +98,9 @@ def _publication(value, checked_at):
 
 def validate_npm_version(document, *, package, version, registry_url, checked_at):
     """Read one exact npm packument version/time entry; no network or install."""
-    _candidate(package, version)
+    validate_exact_candidate(package, version)
     origin = _origin(registry_url, 'registry.npmjs.org')
-    checked = _clock(checked_at)
+    checked = validate_check_clock(checked_at)
     data = _object(document)
     _require(data.get('name') == package, 'npm package name mismatch')
     record = _object(_object(data.get('versions')).get(version))
@@ -110,9 +112,9 @@ def validate_npm_version(document, *, package, version, registry_url, checked_at
 
 def validate_cargo_version(document, *, package, version, registry_url, checked_at):
     """Read the crates.io version endpoint's version record, not crate updates."""
-    _candidate(package, version)
+    validate_exact_candidate(package, version)
     origin = _origin(registry_url, 'crates.io')
-    checked = _clock(checked_at)
+    checked = validate_check_clock(checked_at)
     record = _object(_object(document).get('version'))
     _require(record.get('crate') == package and record.get('num') == version,
              'Cargo version identity mismatch')
@@ -123,7 +125,7 @@ def validate_cargo_version(document, *, package, version, registry_url, checked_
 
 def validate_selected_versions(candidates, *, checked_at):
     """Check every supplied entry. This does not assert that none were omitted."""
-    checked = _clock(checked_at)
+    checked = validate_check_clock(checked_at)
     _require(isinstance(candidates, (list, tuple)) and bool(candidates),
              'Nonempty selected candidate set required')
     validators = {'npm': validate_npm_version, 'cargo': validate_cargo_version}

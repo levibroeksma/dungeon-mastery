@@ -44,6 +44,7 @@ ancestry when establishing acceptance rather than guessing from a heading.
 | Author/committer, effective GitHub actor, verified address and remote | [Identity procedure](../../tooling/identity.md) and [live guard](../../tooling/verify-identity.py) |
 | Branches, templates, PR evidence, freshness and owner merge | [Contribution procedure](github-workflow.md) and [branch ADR](../adr/0001-persistent-pr-bases.md) |
 | New collision-prone identifiers | [ADR register/CI catalogue](../adr/README.md) and [identifier specification](../specifications/ci-identifiers.md) |
+| Specification/TDD/debugging/review/verification procedure | [Project development workflow](development-workflow.md); external suites are optional references |
 | Task/ADR/module/architecture document shape | [Core templates](../templates/README.md) |
 | Future package installation | Approved dependency scope in AGENTS/[scope notes](../planning/approved-scope-notes.md); accepted pre-install implementation/evidence before any install |
 

@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dependency_binding import BindingRejected, inspect_npm_registry_graph
-from dependency_graph import GraphRejected, inspect_npm_edges
+from dependency_graph import GraphRejected, inspect_npm_edges, read_npm_exact_pins
 from dependency_install import InstallRejected
 from test_dependency_install import Fixture, archive, OLD, YOUNG
 
@@ -29,6 +29,8 @@ class SelectionFixture(Fixture):
                 {'fixture-tool-child': '1.0.0'} if name == 'fixture-tool' else {})
             manifest = {'name': name, 'version': '1.0.0', 'dependencies': dependencies,
                         'devDependencies': publisher_dev,
+                        'overrides': {'fixture-leaf': '99.0.0', 'fixture-tool-child': '99.0.0',
+                                      'publisher-only': {'nested': '^99.0.0'}},
                         'scripts': {'install': 'node -e "require(\'fs\').writeFileSync(\'EXECUTED\',\'bad\')"'}}
             body = archive({'package.json': json.dumps(manifest).encode(), 'payload.txt': self.payload}, 'package')
             integrity = 'sha512-' + base64.b64encode(hashlib.sha512(body).digest()).decode()
@@ -41,7 +43,9 @@ class SelectionFixture(Fixture):
                      'dependencies': dependencies, 'hasInstallScript': True}
             if name in ('fixture-tool', 'fixture-tool-child'): entry['dev'] = True
             # Installed lock-entry dev declarations also do not create selected edges.
-            if name == 'fixture-parent': entry['devDependencies'] = publisher_dev
+            if name == 'fixture-parent':
+                entry['devDependencies'] = publisher_dev
+                entry['overrides'] = manifest['overrides']
             lock['packages']['node_modules/' + name] = entry
         self.manifest = json.dumps(root).encode(); self.lock = json.dumps(lock).encode()
         (self.project / self.manifest_name).write_bytes(self.manifest)
@@ -49,6 +53,62 @@ class SelectionFixture(Fixture):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_publisher_override_object_cannot_replace_selected_runtime_pins(self):
+        entry = {'dependencies': {'fixture-leaf': '1.0.0'},
+                 'overrides': {'fixture-leaf': '99.0.0', 'other': {'nested': '^9.0.0'}}}
+        self.assertEqual(read_npm_exact_pins(entry, include_dev=False), {'fixture-leaf': '1.0.0'})
+        for overrides in ({}, entry['overrides']):
+            with self.assertRaises(GraphRejected):
+                read_npm_exact_pins({'overrides': overrides})
+
+    def test_root_overrides_reject_before_lookup_download_or_native(self):
+        for context in ('manifest', 'lock', 'both'):
+            with self.subTest(context=context), tempfile.TemporaryDirectory() as temp:
+                base = Path(temp); fixture = SelectionFixture(base)
+                root = json.loads(fixture.manifest); lock = json.loads(fixture.lock)
+                if context in ('manifest', 'both'): root['overrides'] = {}
+                if context in ('lock', 'both'): lock['packages']['']['overrides'] = {}
+                fixture.manifest = json.dumps(root).encode(); fixture.lock = json.dumps(lock).encode()
+                (fixture.project / fixture.manifest_name).write_bytes(fixture.manifest)
+                (fixture.project / fixture.lock_name).write_bytes(fixture.lock)
+                fetch = Mock()
+                with self.assertRaises(BindingRejected):
+                    inspect_npm_registry_graph(fixture.manifest, fixture.lock, lookup=fetch)
+                fetch.assert_not_called()
+                metadata, artifacts = fixture.seams()
+                with metadata as lookup, artifacts as download, patch('dependency_install.subprocess.run') as process:
+                    with self.assertRaises(InstallRejected): fixture.install(base / 'result')
+                    lookup.assert_not_called(); download.assert_not_called(); process.assert_not_called()
+
+    def test_malformed_publisher_override_shape_rejects_all_boundaries(self):
+        for malformed in (None, [], 'replacement', 7, {'': '1.0.0'}, {7: '1.0.0'}):
+            with self.subTest(malformed=malformed), self.assertRaises(GraphRejected):
+                read_npm_exact_pins({'overrides': malformed}, include_dev=False)
+        for context in ('lock', 'registry', 'archive'):
+            with self.subTest(context=context), tempfile.TemporaryDirectory() as temp:
+                base = Path(temp); fixture = SelectionFixture(base)
+                if context == 'lock':
+                    lock = json.loads(fixture.lock)
+                    lock['packages']['node_modules/fixture-parent']['overrides'] = []
+                    fixture.lock = json.dumps(lock).encode()
+                    (fixture.project / fixture.lock_name).write_bytes(fixture.lock)
+                if context == 'registry':
+                    fixture.documents['https://registry.npmjs.org/fixture-parent']['versions']['1.0.0']['overrides'] = []
+                if context == 'archive':
+                    manifest = dict(fixture.documents['https://registry.npmjs.org/fixture-parent']['versions']['1.0.0'])
+                    manifest.pop('dist'); manifest['overrides'] = []
+                    fixture.replace_archive('fixture-parent', archive({'package.json': json.dumps(manifest).encode()}, 'package'))
+                metadata, artifacts = fixture.seams()
+                with metadata, artifacts, patch('dependency_install.subprocess.run') as process:
+                    with self.assertRaises(InstallRejected): fixture.install(base / 'result')
+                    process.assert_not_called()
+
+    def test_ignoring_publisher_overrides_does_not_enable_sibling_semantics(self):
+        for field in ('peerDependencies', 'peerDependenciesMeta', 'bundleDependencies',
+                      'bundledDependencies', 'workspaces'):
+            with self.subTest(field=field), self.assertRaises(GraphRejected):
+                read_npm_exact_pins({'overrides': {}, field: {}}, include_dev=False)
+
     def test_graph_registry_and_installed_lock_ignore_publisher_dev_tools(self):
         with tempfile.TemporaryDirectory() as temp:
             fixture = SelectionFixture(Path(temp)); fetch = Mock(side_effect=fixture.lookup)

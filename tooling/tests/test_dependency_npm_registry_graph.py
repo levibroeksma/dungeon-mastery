@@ -75,9 +75,11 @@ class NpmRegistryGraphTests(unittest.TestCase):
 
     def test_strict_metadata_declarations_and_old_artifact_api_compatibility(self):
         for fields in [dict(dependencies=['beta']),dict(dependencies={'beta':'^1'}),
-                       dict(peerDependencies={}),dict(overrides={}),
+                       dict(peerDependencies={}),dict(overrides=[]),
                        dict(dependencies={'beta':'1.0.0'},optionalDependencies={'beta':'2.0.0'})]:
             with self.subTest(fields=fields),self.assertRaises(RegistryRejected):lookup('alpha',**fields)
+        selected,_=lookup('alpha',dependencies={'beta':'1.0.0'},overrides={'beta':'99.0.0'})
+        self.assertEqual(selected.dependencies,(('beta','1.0.0'),))
         old=lambda name,version,**kw:fetch_declared_artifact('npm',name,version,**kw)
         evidence,_=lookup('alpha',client=old,dependencies={'beta':'^1'})
         self.assertEqual(evidence.registry.metadata.package,'alpha')

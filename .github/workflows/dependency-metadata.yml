@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           cd repository
           python3 -m unittest discover -s tooling/tests -p 'test_dependency*.py' -v
-      - name: Keep real package setup blocked during gate acceptance
+      - name: Verify bounded toolchain setup and block application packages
         shell: bash
         run: |
           set -euo pipefail
@@ -70,3 +70,18 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/tests/test_dependency_npm_selection.py
+      - name: Test shared process and TypeScript boundaries without compiler execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 -m unittest discover -s tooling/tests -p 'test_native_process.py' -v
+          python3 -m unittest discover -s tooling/tests -p 'test_native_typescript.py' -v
+      - name: Exercise fresh-gated TypeScript format typing lint and native tests
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/tests/test_native_typescript.py

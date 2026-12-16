@@ -1,10 +1,10 @@
 # Install a reviewed locked graph
 
 Use this path when a task needs npm/Cargo dependencies. First follow the
-[dependency policy](dependency-policy.md) and verify project identity. Real
-package changes remain blocked while [#21](https://github.com/levibroeksma/dungeon-mastery/issues/21)
-awaits end-test review. Synthetic disposable fixtures are allowed for that test.
-This guide does not authorize installing a toolchain or creating a lockfile.
+[dependency policy](dependency-policy.md) and verify project identity. The #21
+installation-path end test was owner-accepted in #64. Each real package change
+still needs its own complete pre-install packet. This guide alone does not
+authorize installing a toolchain or creating a lockfile.
 
 After owner acceptance of the gate, supply the reviewed **literal** SHA-256
 values for the manifest and lockfile. Do not recalculate them automatically
@@ -57,7 +57,9 @@ profile, limits and evidence requirements.
 
 Direct `npm install`, `npm ci`, `cargo fetch`, `cargo build` or framework generators
 outside this gate are not an approved installation path. Shell access cannot be
-technically revoked by repository scripts. During gate acceptance, CI bootstrap
-checks also reject new persistent npm/Cargo setup; changing that check requires
-an explicit reviewed diff. When real package setup is approved, wire its local
-and CI commands through this same entry point before lifting the bootstrap block.
+technically revoked by repository scripts. The structural bootstrap check admits only the hash-bound tool-only TypeScript
+manifest pair; it rejects other persistent npm/Cargo setup. The
+[native TypeScript route](../contributing/native-typescript-checks.md) explicitly
+uses this same fresh gate before compiler loading. Structural checks or a
+materialization report never grant general package execution approval. Further
+package setup needs its own reviewed diff and full local/CI gate integration.

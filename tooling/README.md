@@ -1,7 +1,8 @@
 # Tooling
 
 - `sh tooling/verify-bootstrap.sh`: offline E01-M01-01 import acceptance. Checks
-  layout, ignore rules and the absence of framework/dependency setup. Adapted
+  layout, ignore rules and the sole hash-bound tool-only TypeScript manifest pair.
+  Application manifests and persistent dependencies remain blocked. Adapted
   from the supplied pre-commit check for this already initialized repository.
 - `python3 tooling/verify-identity.py`: live read-only identity/access gate before
   commits, pushes and GitHub mutations; stop on any failure.
@@ -9,17 +10,26 @@
   identity rejection and the independent PR workflow using synthetic API data.
 - [Identity setup and limitations](identity.md): local configuration and hooks.
 
-These checks use existing Git, POSIX shell, Python and GitHub CLI. No dependency
-is installed. Application commands follow later Epic 1 tasks and the dependency
-gate; this directory does not authorize framework generators.
+These checks use existing Git, POSIX shell, Python and GitHub CLI. Boundary and
+structural checks install no dependency. The explicit TypeScript route below
+uses the full gate. Application commands follow later Epic 1 tasks; this
+directory does not authorize framework generators.
 
 For a task that needs npm/Cargo dependencies, use the
 [locked installation procedure](../docs/supply-chain/locked-installation.md).
 `dependency_install.py` is the guarded entry point; native fixture tests exercise
-real offline npm/Cargo commands. Real package changes remain blocked pending #21
-end-test review. Do not substitute direct package-manager commands.
+real offline npm/Cargo commands. #21 fixture integration was owner-accepted in
+#64. Each real package change
+still needs its own complete pre-install packet. Do not substitute direct
+package-manager commands.
 
 For a supported dependency-free native Rust library, use the
 [native Rust check route](../docs/contributing/native-rust-checks.md).
 Local/CI share `python3 tooling/native_rust.py --project PATH`; no toolchain
 is downloaded, and missing/unsupported tools or external dependencies block.
+
+For reviewed standalone TypeScript, use the
+[native TypeScript check route](../docs/contributing/native-typescript-checks.md).
+`python3 tooling/native_typescript.py --project PATH` repeats fresh compiler
+proof before offline materialization and execution. Missing proof/tools block;
+no global compiler or cache bypass. Vue/SFC/application setup remains open.

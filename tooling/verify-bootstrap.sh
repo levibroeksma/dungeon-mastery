@@ -18,7 +18,9 @@ for f in .env .env.local apps/web/.env.production db/.env infra/terraform.tfstat
   git check-ignore -q --no-index -- "$f" || fail "Not ignored: $f"
 done
 if git check-ignore -q --no-index -- .env.example; then fail "Placeholder file is ignored"; fi
-[ -z "$(find . -path './.git' -prune -o \( -name package.json -o -name Cargo.toml -o -name node_modules -o -name Cargo.lock -o -name package-lock.json \) -print)" ] || fail "Dependency setup is outside the bootstrap scope"
+[ -z "$(find . -path './.git' -prune -o \( -name package.json -o -name Cargo.toml -o -name node_modules -o -name Cargo.lock -o -name package-lock.json \) ! -path './tooling/typescript/package.json' ! -path './tooling/typescript/package-lock.json' -print)" ] || fail "Only the bound TypeScript toolchain manifests are supported"
+# Structural binding only: actual compiler execution always repeats the full gate.
+python3 tooling/native_typescript.py --verify-toolchain
 grep -q 'levibroeksma' AGENTS.md || fail "Missing required GitHub identity"
 grep -q 'E01-M01-07' AGENTS.md || fail "Missing identity prerequisite"
-printf '%s\n' "PASS: bootstrap structure, ignore policy, identity instructions and no dependency setup."
+printf '%s\n' "PASS: bootstrap structure, ignore policy, identity instructions and bound tool-only TypeScript setup; no application packages."

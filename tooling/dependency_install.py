@@ -20,6 +20,7 @@ from urllib.error import URLError
 from urllib.request import Request, build_opener
 
 from dependency_artifacts import MAX_ARTIFACT_BYTES, match_artifact_bytes
+from native_process import NativeProcessRejected, run_captured
 from dependency_binding import inspect_npm_registry_graph, inspect_cargo_registry_graph
 from dependency_graph import read_npm_exact_pins, read_cargo_exact_pins
 from dependency_locks import MAX_INPUT_BYTES, require_matching_inputs
@@ -135,15 +136,13 @@ def _tool(name):
 
 
 def _run(command, cwd, env):
-    # Native output is untrusted and may contain paths or credentials; do not forward it.
-    # Temporary files bound memory, subprocess timeout bounds execution time.
-    with tempfile.TemporaryFile() as output:
-        result = subprocess.run(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                stdout=output, stderr=output, timeout=120, check=False)
-        _require(result.returncode == 0, 'Native dependency command failed')
-        _require(output.tell() <= 2 * 1024 * 1024, 'Native output exceeds limit')
-        output.seek(0)
-        return output.read().decode('utf-8', errors='strict').strip()
+    try:
+        return run_captured(command, cwd=cwd, env=env)
+    except NativeProcessRejected as error:
+        message = {'exit': 'Native dependency command failed',
+                   'output': 'Native output exceeds limit',
+                   'unavailable': 'Dependency evidence or native materialization rejected'}[error.reason]
+        raise InstallRejected(message) from None
 
 
 def _materialize(ecosystem, stage, packages, manifest, lock):
@@ -298,7 +297,9 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
             require_matching_inputs(result.registry.inventory, *(_read(work / name, MAX_INPUT_BYTES) for name in names))
             _verify_native_result(ecosystem, work, packages, result.registry.inventory)
             gate_hash = hashlib.sha256()
-            for source in sorted(Path(__file__).parent.glob('dependency_*.py')):
+            source_root = Path(__file__).parent
+            gate_sources = [*source_root.glob('dependency_*.py'), source_root / 'native_process.py']
+            for source in sorted(gate_sources):
                 gate_hash.update(source.name.encode() + b'\0' + source.read_bytes())
             report = {'gate_sha256': gate_hash.hexdigest(), 'ecosystem': ecosystem, 'mode': 'offline-no-package-execution',
                       'manifest_sha256': manifest_sha256, 'lock_sha256': lock_sha256,

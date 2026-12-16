@@ -82,7 +82,8 @@ def validate_check_clock(value):
         raise MetadataRejected('Check clock cannot be represented as UTC') from None
 
 
-def _publication(value, checked_at):
+def validate_publication_time(value, checked_at):
+    """Validate a timestamp and 48-hour age against a supplied aware clock."""
     _require(isinstance(value, str) and _TIMESTAMP.fullmatch(value),
              'Explicit publication timestamp required')
     _require(not value.endswith('-00:00'), 'Publication timezone offset is unknown')
@@ -106,7 +107,7 @@ def validate_npm_version(document, *, package, version, registry_url, checked_at
     record = _object(_object(data.get('versions')).get(version))
     _require(record.get('name') == package and record.get('version') == version,
              'npm version identity mismatch')
-    published = _publication(_object(data.get('time')).get(version), checked)
+    published = validate_publication_time(_object(data.get('time')).get(version), checked)
     return VersionMetadata('npm', package, version, origin, published, checked)
 
 
@@ -119,7 +120,7 @@ def validate_cargo_version(document, *, package, version, registry_url, checked_
     _require(record.get('crate') == package and record.get('num') == version,
              'Cargo version identity mismatch')
     _require(record.get('yanked') is False, 'Cargo version is yanked or state unknown')
-    published = _publication(record.get('created_at'), checked)
+    published = validate_publication_time(record.get('created_at'), checked)
     return VersionMetadata('cargo', package, version, origin, published, checked)
 
 

@@ -9,7 +9,7 @@ import tomllib
 from dependency_metadata import MetadataRejected, validate_exact_candidate
 
 MAX_INPUT_BYTES = 2 * 1024 * 1024
-_CARGO_SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
+CARGO_REGISTRY_SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
 _PART = r'[a-z0-9][a-z0-9._-]*'
 _NPM_NAME = rf'(?:{_PART}|@{_PART}/{_PART})'
 _LOCATION = re.compile(rf'(?:node_modules/{_NPM_NAME}/)*node_modules/({_NPM_NAME})\Z')
@@ -116,6 +116,37 @@ def _cargo_manifest_sources(manifest):
                     _registry_requirement(data.get('version'))
 
 
+@dataclass(frozen=True)
+class DeclaredArtifact:
+    source: str
+    integrity: str
+
+
+def validate_declared_artifact(ecosystem, package, version, source, integrity):
+    """Canonical declaration syntax only; no artifact content verification."""
+    try:
+        validate_exact_candidate(package, version)
+        if ecosystem == 'npm':
+            _require(len(package) <= 214 and re.fullmatch(_NPM_NAME, package),
+                     'Unsupported npm artifact name')
+            expected = f'https://registry.npmjs.org/{package}/-/{package.split("/")[-1]}-{version}.tgz'
+            _require(source == expected, 'Unsupported npm artifact source')
+            digest = _sri(integrity)
+        elif ecosystem == 'cargo':
+            _require(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}', package)
+                     and source == CARGO_REGISTRY_SOURCE, 'Unsupported Cargo artifact source')
+            _require(isinstance(integrity, str) and re.fullmatch(r'[0-9a-f]{64}', integrity),
+                     'Malformed Cargo checksum')
+            digest = integrity
+        else:
+            raise LockRejected('Unsupported artifact ecosystem')
+        return DeclaredArtifact(source, digest)
+    except LockRejected:
+        raise
+    except ValueError:
+        raise LockRejected('Artifact declaration malformed') from None
+
+
 def read_npm_lock(manifest, lock):
     """Inventory supported npm v3 entries only, with no dependency resolution."""
     try:
@@ -148,11 +179,11 @@ def read_npm_lock(manifest, lock):
                      'npm linked or bundled sources unsupported')
             version = entry.get('version')
             validate_exact_candidate(name, version)
-            expected = f'https://registry.npmjs.org/{name}/-/{name.split("/")[-1]}-{version}.tgz'
-            _require(entry.get('resolved') == expected, 'Unsupported npm resolved source')
+            artifact = validate_declared_artifact('npm', name, version,
+                                                  entry.get('resolved'), entry.get('integrity'))
             _require(all(type(entry.get(key, False)) is bool for key in _FLAGS),
                      'Malformed npm entry flags')
-            records.append(LockedEntry(location, name, version, expected, _sri(entry.get('integrity')),
+            records.append(LockedEntry(location, name, version, artifact.source, artifact.integrity,
                                        tuple(key for key in _FLAGS if entry.get(key, False))))
         return _snapshot('npm', manifest, lock, records)
     except LockRejected:
@@ -188,11 +219,9 @@ def read_cargo_lock(manifest, lock):
                          and entry.get('checksum') is None, 'Unsupported Cargo local package')
                 roots += 1
                 continue
-            _require(source == _CARGO_SOURCE, 'Unsupported Cargo registry source')
-            checksum = entry.get('checksum')
-            _require(isinstance(checksum, str) and re.fullmatch(r'[0-9a-f]{64}', checksum),
-                     'Malformed Cargo checksum')
-            records.append(LockedEntry(f'package/{name}/{version}', name, version, source, checksum))
+            artifact = validate_declared_artifact('cargo', name, version, source, entry.get('checksum'))
+            records.append(LockedEntry(f'package/{name}/{version}', name, version,
+                                       artifact.source, artifact.integrity))
         _require(roots == 1, 'Matching local Cargo root missing')
         return _snapshot('cargo', manifest, lock, records)
     except LockRejected:

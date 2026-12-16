@@ -12,6 +12,9 @@ from dependency_metadata import (MetadataRejected, VersionMetadata,
                                  validate_exact_candidate, validate_check_clock,
                                  validate_npm_version, validate_cargo_version)
 
+from dependency_locks import (DeclaredArtifact, LockRejected, CARGO_REGISTRY_SOURCE,
+                              validate_declared_artifact)
+
 TIMEOUT = 15
 MAX_BYTES = 2 * 1024 * 1024
 _NPM_PART = r'[a-z0-9][a-z0-9._-]*'
@@ -30,6 +33,12 @@ class RegistryEvidence:
     metadata: VersionMetadata
 
 
+@dataclass(frozen=True)
+class RegistryArtifactEvidence:
+    registry: RegistryEvidence
+    artifact: DeclaredArtifact
+
+
 class RejectRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -40,7 +49,8 @@ def _require(value, message):
         raise RegistryRejected(message)
 
 
-def _endpoint(ecosystem, package, version):
+def metadata_endpoint(ecosystem, package, version):
+    """Canonical supported metadata endpoint after pure input validation."""
     _require(isinstance(ecosystem, str) and ecosystem in ('npm', 'cargo'),
              'Unsupported registry ecosystem')
     validate_exact_candidate(package, version)
@@ -94,14 +104,14 @@ def _read_document(endpoint):
     return document
 
 
-def fetch_version_metadata(ecosystem, package, version, *, clock=None):
+def _lookup_version(ecosystem, package, version, *, clock=None):
     """GET metadata only. An injected test clock is not clock/provenance attestation.
 
     Restricted name grammar and large-document rejection may block legitimate
     candidates. No graph completeness, integrity or installation claim is made.
     """
     try:
-        endpoint = _endpoint(ecosystem, package, version)
+        endpoint = metadata_endpoint(ecosystem, package, version)
         _require(clock is None or callable(clock), 'Lookup clock must be callable')
         now = clock if clock is not None else lambda: datetime.now(timezone.utc)
         started = validate_check_clock(now())
@@ -115,7 +125,7 @@ def fetch_version_metadata(ecosystem, package, version, *, clock=None):
         else:
             metadata = validate_cargo_version(document, package=package, version=version,
                                               registry_url='https://crates.io', checked_at=retrieved)
-        return RegistryEvidence(endpoint, retrieved, metadata)
+        return RegistryEvidence(endpoint, retrieved, metadata), document
     except RegistryRejected:
         raise
     except MetadataRejected:
@@ -123,3 +133,25 @@ def fetch_version_metadata(ecosystem, package, version, *, clock=None):
     except (OSError, URLError, HTTPException, ValueError, RecursionError):
         # Never forward transport exception text, response bodies or credential URLs.
         raise RegistryRejected('Registry metadata unavailable or malformed') from None
+
+
+def fetch_version_metadata(ecosystem, package, version, *, clock=None):
+    """Age/identity-only API, retaining its original result contract."""
+    evidence, _ = _lookup_version(ecosystem, package, version, clock=clock)
+    return evidence
+
+
+def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
+    """Bind age and declared artifact fields to one metadata response, never bytes."""
+    evidence, document = _lookup_version(ecosystem, package, version, clock=clock)
+    try:
+        if ecosystem == 'npm':
+            dist = document['versions'][version]['dist']
+            _require(isinstance(dist, dict), 'npm artifact declaration missing')
+            source, integrity = dist.get('tarball'), dist.get('integrity')
+        else:
+            source, integrity = CARGO_REGISTRY_SOURCE, document['version'].get('checksum')
+        artifact = validate_declared_artifact(ecosystem, package, version, source, integrity)
+        return RegistryArtifactEvidence(evidence, artifact)
+    except (KeyError, TypeError, LockRejected):
+        raise RegistryRejected('Registry artifact declaration unavailable or unsupported') from None

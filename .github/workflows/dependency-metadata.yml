@@ -1,4 +1,4 @@
-name: Dependency metadata tests
+name: Dependency gate tests
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -8,7 +8,7 @@ jobs:
   metadata:
     name: Dependency metadata tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       REVISION: ${{ github.sha }}
@@ -27,3 +27,21 @@ jobs:
           set -euo pipefail
           cd repository
           python3 -m unittest discover -s tooling/tests -p 'test_dependency*.py' -v
+      - name: Keep real package setup blocked during gate acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          sh tooling/verify-bootstrap.sh
+      - name: Exercise real offline npm and Cargo paths with disposable packages
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          # Use an existing physical toolchain. Never run rustup/setup/install.
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          export PATH="$(dirname "${cargo_bins[0]}"):$PATH"
+          python3 tooling/tests/test_dependency_install.py npm cargo

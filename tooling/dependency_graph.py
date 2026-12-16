@@ -43,12 +43,16 @@ def read_cargo_exact_pin(name, requirement):
     return version
 
 
-def _root_pins(manifest):
+def read_cargo_exact_pins(manifest):
+    """Supported exact declaration union; no native resolution or execution."""
+    _require(isinstance(manifest, dict), 'Expected Cargo declaration object')
     _require(not any(k in manifest for k in ('features', 'target')),
              'Cargo feature/target selection unsupported')
     pins = set()
     for scope in ('dependencies', 'dev-dependencies', 'build-dependencies'):
-        for name, declaration in manifest.get(scope, {}).items():
+        declarations = manifest.get(scope, {})
+        _require(isinstance(declarations, dict), 'Malformed Cargo dependency declarations')
+        for name, declaration in declarations.items():
             if isinstance(declaration, dict):
                 _require(declaration.keys() == {'version'}, 'Cargo dependency options unsupported')
                 declaration = declaration['version']
@@ -93,7 +97,7 @@ def inspect_cargo_edges(manifest, lock):
                 _require(edge not in edges, 'Duplicate Cargo edge')
                 edges.add(edge)
                 outgoing[parent].add(child)
-        _require(outgoing[root] == _root_pins(m), 'Cargo root pins and edges differ')
+        _require(outgoing[root] == read_cargo_exact_pins(m), 'Cargo root pins and edges differ')
         _require_reachable(root, outgoing)
         return DeclaredCargoGraph(inventory, root, tuple(sorted(nodes)), tuple(sorted(edges)))
     except GraphRejected:

@@ -12,3 +12,9 @@
 These checks use existing Git, POSIX shell, Python and GitHub CLI. No dependency
 is installed. Application commands follow later Epic 1 tasks and the dependency
 gate; this directory does not authorize framework generators.
+
+For a task that needs npm/Cargo dependencies, use the
+[locked installation procedure](../docs/supply-chain/locked-installation.md).
+`dependency_install.py` is the guarded entry point; native fixture tests exercise
+real offline npm/Cargo commands. Real package changes remain blocked pending #21
+end-test review. Do not substitute direct package-manager commands.

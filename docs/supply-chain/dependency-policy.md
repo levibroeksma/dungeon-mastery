@@ -13,6 +13,7 @@ library is insufficient, its smallest required responsibility and its effect
 on the actual target. Do not select libraries for future-only abstractions.
 This policy does not approve any package, toolchain or plugin installation.
 The executable gate and its integration are the separate M04-02 task (#21).
+When installing a locked graph, follow the [guarded installation procedure](locked-installation.md).
 Until its required pre-install evidence is demonstrated, package changes stay
 blocked; a policy document or post-install scan is not that evidence.
 

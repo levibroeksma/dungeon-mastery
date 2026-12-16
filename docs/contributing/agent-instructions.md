@@ -68,8 +68,10 @@ Use targeted search and reads; do not recursively preload every instruction file
 
 From the owned repository root, use actual task-relevant commands and inspect
 results. `python3 tooling/verify-identity.py` is mandatory before every mutation.
-`sh tooling/verify-bootstrap.sh` checks historical bootstrap layout/ignores/no
-packages, not application correctness. `python3 -m unittest discover -s tooling/tests -v`
+`sh tooling/verify-bootstrap.sh` checks historical bootstrap layout/ignores and
+the narrow hash-bound tool-only TypeScript setup, not application correctness. The
+[native TypeScript route](native-typescript-checks.md) repeats the full gate
+before actual compiler execution. `python3 -m unittest discover -s tooling/tests -v`
 runs existing dependency-free tooling regressions. Use narrower relevant suites
 when appropriate. `python3 tooling/identifiers.py --ref HEAD --mode check --base origin/main`
 validates committed HEAD against fetched current main; it ignores uncommitted

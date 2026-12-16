@@ -12,6 +12,7 @@ import tomllib
 
 from dependency_graph import inspect_cargo_edges
 from dependency_locks import MAX_INPUT_BYTES
+from native_process import NativeProcessRejected, run_captured
 
 TOOLS = ('cargo', 'rustc', 'rustfmt', 'rustdoc', 'cargo-fmt', 'cargo-clippy', 'clippy-driver')
 MAX_FILES = 128
@@ -75,13 +76,13 @@ def _tools():
 
 
 def _run(command, stage, cwd, env):
-    with tempfile.TemporaryFile() as output:
-        result = subprocess.run(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                stdout=output, stderr=output, check=False, timeout=120)
-        _require(result.returncode == 0, 'Rust check failed: ' + stage)
-        _require(output.tell() <= 2 * 1024 * 1024, 'Rust output exceeds limit: ' + stage)
-        output.seek(0)
-        return output.read().decode('utf-8').strip()
+    try:
+        return run_captured(command, cwd=cwd, env=env)
+    except NativeProcessRejected as error:
+        message = {'exit': 'Rust check failed: ' + stage,
+                   'output': 'Rust output exceeds limit: ' + stage,
+                   'unavailable': 'Native Rust input/tool/check unavailable or rejected'}[error.reason]
+        raise CheckRejected(message) from None
 
 
 def _fingerprint(path):

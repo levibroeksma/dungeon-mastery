@@ -1,10 +1,10 @@
 # Coding standards and invariants
 
-This is the single conventions entry point for Rust and Vue/TypeScript.
-Task/specification: [E01-M01-04](../specifications/e01-m01-04.md). The rules are
-proposed for owner acceptance through this task's PR. Follow the accepted
-[backend boundaries](../adr/0002-backend-boundaries.md),
-[frontend boundaries](../adr/frontend-architecture.md) and
+This is the shared conventions source; language-specific rules are linked, not
+loaded automatically. Task/specification: [E01-M01-04](../specifications/e01-m01-04.md). The rules are
+accepted through PR #45. For affected architecture or data scope, select the
+applicable [backend boundaries](../adr/0002-backend-boundaries.md) or
+[frontend boundaries](../adr/frontend-architecture.md), with the later
 [approved scope notes](../planning/approved-scope-notes.md). Tenant/data invariants
 are authoritative in the [data-isolation ADR](../adr/data-tenant-isolation.md),
 not copied into independent agent/language rule files.
@@ -24,35 +24,18 @@ not copied into independent agent/language rule files.
   state platform or future-only abstractions. New dependencies still need the
   pre-install registry/existence/48-hour/transitive gate.
 - Pragmatic DRY: share the same responsibility, not coincidentally similar text.
-  Rule of Three: one or two equivalent UI interactions may remain local; the
-  third equivalent interaction requires shared reuse. Three labeled input
-  controls can justify one primitive; visually similar cards with different
-  behavior do not justify a universal configurable card.
+  Language/UI-specific reuse guidance lives in its scoped conventions.
 - Centralize security, contracts, shared types and business invariants before
   a third copy risks drift. Two handlers needing the same membership check
   use one authoritative policy; the browser does not fork Rust rule calculations.
-  A generic progress bar has display inputs; character-specific HP logic stays
-  in its domain. Link the source rather than maintaining duplicate rule lists.
+  Link the source rather than maintaining duplicate rule lists.
 
 ## Language and naming conventions
 
-Rust uses idiomatic snake_case functions/modules and PascalCase types/variants;
-keep domain names precise. Model expected failures with typed Result values and
-explicit error enums; use Option for real absence rather than a magic value.
-Propagate/map errors at the responsible boundary. Do not unwrap/expect external
-input or routine provider errors into panics. A proven invariant/panic exception
-needs a reason and focused test; assertions in tests are different from user
-input handling. Use ownership/borrowing deliberately; clone only when needed.
-Formatting/lint commands and exact toolchain belong to gated setup/M03 tasks.
-
-TypeScript uses strict: true when initialized. Use PascalCase component/type
-names and camelCase functions/values; names express domain meaning. Type props,
-events and public interfaces. External input starts as unknown and is narrowed
-through authoritative validation. Avoid any, unchecked assertions, non-null
-assertions and suppressed type errors as substitutes for missing contracts.
-An unavoidable external typing gap needs a narrow adapter and documented/tested
-conversion, not weakened project-wide strictness. Keep domain UI local; pages
-compose public interfaces and generic design-system components stay domain-free.
+Language-specific rules live in [Rust conventions](rust-standards.md) and
+[TypeScript/Vue conventions](typescript-standards.md). Load the language actually
+being changed; nested path instructions select it. Shared invariants below apply
+where relevant without requiring the sibling language document.
 
 ## Contracts, validation and errors
 
@@ -64,8 +47,8 @@ cases enforce semantic/business invariants; adapters map persistence/provider
 representations. A DB constraint may reinforce an invariant without becoming
 its only application definition. Public API and DB rows are distinct models.
 
-Frontend validation provides timely feedback; it is not authorization or the
-sole semantic check. Every server entry point, including direct API calls,
+Client validation is not authorization or the sole semantic check. Every
+server entry point, including direct API calls,
 uses the same authoritative validation/access policy. Use typed error outcomes
 for expected invalid input, access denial, missing resources and conflicts;
 retain internal diagnostic context safely and map it once at the transport

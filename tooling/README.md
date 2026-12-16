@@ -18,3 +18,8 @@ For a task that needs npm/Cargo dependencies, use the
 `dependency_install.py` is the guarded entry point; native fixture tests exercise
 real offline npm/Cargo commands. Real package changes remain blocked pending #21
 end-test review. Do not substitute direct package-manager commands.
+
+For a supported dependency-free native Rust library, use the
+[native Rust check route](../docs/contributing/native-rust-checks.md).
+Local/CI share `python3 tooling/native_rust.py --project PATH`; no toolchain
+is downloaded, and missing/unsupported tools or external dependencies block.

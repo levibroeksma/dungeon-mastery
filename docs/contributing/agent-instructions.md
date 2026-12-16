@@ -53,6 +53,7 @@ pre-install dependency gate. No skill installation is authorized by this design.
 | Tenant/campaign scope, data classes, hidden data | [Data-isolation ADR](../adr/data-tenant-isolation.md) |
 | Identity | [Procedure](../../tooling/identity.md) and live guard; verify connector separately |
 | Branch readiness, PR evidence, parallel publication | [GitHub procedure](github-workflow.md) and [ADR 0001](../adr/0001-persistent-pr-bases.md) |
+| Milestone/release candidate preparation | [Release procedure](releases.md) for the proposed complete-content gates; [ADR 0001](../adr/0001-persistent-pr-bases.md) remains authoritative for branch lifecycle |
 | Collision-prone IDs | [CI specification](../specifications/ci-identifiers.md) and [ADR register](../adr/README.md) |
 | Specification, TDD, debugging, review | [Development workflow](development-workflow.md); external skills are optional references |
 | Package changes | [Dependency policy](../supply-chain/dependency-policy.md) and actual full-gate evidence, never assumed from a policy document |

@@ -103,6 +103,9 @@ docs-only task. Introduce another scope label only when it is actually needed;
 do not create an unused taxonomy. Milestone membership does not prove a change
 was accepted or define a production version. Detailed release grouping and
 version derivation remain E01-M06-01/02; no deadline/tag/deploy is implied.
+When preparing a milestone release, use the [release procedure](releases.md)
+and its proposed acceptance/content rules. It adds no branch or deployment;
+ADR 0001 and current owner decisions remain authoritative.
 
 ## PR evidence and human merge
 

@@ -81,3 +81,36 @@ UTC clocks, reuse, complexity review and documented exceptions. Data classes,
 server-verified tenant/campaign scope and negative access cases are defined in
 the [data-isolation ADR](docs/adr/data-tenant-isolation.md). Follow the linked
 specification; do not infer runtime enforcement from documentation assertions.
+
+## Agent scope and independent parallel work
+
+Use the [instruction guide](docs/contributing/agent-instructions.md) to resolve
+current task context, applicable canonical rules and checks. Earlier bootstrap
+paragraphs are historical after the owner's merges; verify the live issue/PR
+state and ancestry rather than repeating completed initialization. The guard
+still runs before every project mutation, with no credential/account fallback.
+
+The owner permits independent subagents to work in parallel: assign isolated
+worktrees/branches and nonoverlapping owned scopes, with a named publication
+coordinator. Independent PRs target main during foundation. The owner's latest dependent-PR
+decision below supersedes the older no-stacking/wait-for-implementation clauses;
+another agent's result is never owner acceptance. Shared Git/account settings
+and mutations require coordination. No agent merges or enables auto-merge.
+Follow the guide's task-context example; tool-specific adapters, if needed later,
+link canonical rules instead of copying or weakening them.
+
+## Latest owner override — dependent PR branches
+
+The owner now permits dependent implementation before prerequisite merge, with
+the child PR based on the real prerequisite work branch. This explicitly
+supersedes the earlier appended requirements that every PR base be persistent,
+that work branches never be bases, and that dependent implementation wait for
+human merge. Independent PRs keep their persistent base; human-only merge and
+all credential/security checks remain unchanged.
+
+Follow [the dependent-PR lifecycle](docs/contributing/github-workflow.md#dependent-pr-lifecycle)
+and [ADR 0001](docs/adr/0001-persistent-pr-bases.md): record parent/revision/root,
+keep children draft pending top-down parent human merge, then verify actual
+retarget/cleanup, current persistent tip, scoped diff and real CI before readiness.
+Never merge a child into a work-parent branch. Do not assume deleting any branch
+retargets safely; use the documented observed recovery if it does not.

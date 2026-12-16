@@ -114,9 +114,13 @@ class DeclaredNpmGraph:
     edges: tuple
 
 
-def read_npm_exact_pins(entry):
-    """Pure supported declaration check, not registry authenticity or install proof."""
+def read_npm_exact_pins(entry, *, include_dev=True):
+    """Select root dev edges only; installed packages exclude their publisher tools.
+
+    This pure declaration check is not registry authenticity or install proof.
+    """
     _require(isinstance(entry, dict), 'Expected npm declaration object')
+    _require(type(include_dev) is bool, 'Explicit npm root/installed selection required')
     unsupported = ('peerDependencies', 'peerDependenciesMeta', 'bundleDependencies',
                    'bundledDependencies', 'workspaces', 'overrides')
     _require(not any(key in entry for key in unsupported), 'Unsupported npm edge semantics')
@@ -124,6 +128,10 @@ def read_npm_exact_pins(entry):
     for group in ('dependencies', 'devDependencies', 'optionalDependencies'):
         declarations = entry.get(group, {})
         _require(isinstance(declarations, dict), 'Malformed npm edge declarations')
+        if group == 'devDependencies' and not include_dev:
+            _require(all(isinstance(name, str) and name and isinstance(value, str) and value
+                         for name, value in declarations.items()), 'Malformed unselected npm dev declarations')
+            continue
         for name, version in declarations.items():
             validate_exact_candidate(name, version)
             _require(name not in pins or pins[name] == version, 'Conflicting npm exact pins')
@@ -153,7 +161,7 @@ def inspect_npm_edges(manifest, lock):
         records = {record.location: record for record in inventory.records}
         edges = set()
         for parent, entry in data['packages'].items():
-            for name, version in read_npm_exact_pins(entry).items():
+            for name, version in read_npm_exact_pins(entry, include_dev=(parent == '')).items():
                 target = _npm_target(parent, name, records)
                 _require((target.package, target.version) == (name, version),
                          'Nearest npm locked candidate differs')

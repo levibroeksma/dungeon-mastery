@@ -31,7 +31,10 @@ fallback for unavailable evidence.
 
 The output is a dependency-only workspace with the unchanged manifest/lockfile,
 `node_modules` or checked `vendor` files and `dependency-evidence.json`. npm
-scripts/bin links are disabled. Cargo fetch/metadata do not compile or run package
+scripts/bin links are disabled. The fixed npm mode explicitly includes root dev
+dependencies and their runtime graph; installed packages' own publisher dev tools
+are excluded from lock/registry/archive edge selection. Every selected version
+still needs the full gate. See the [selection amendment](../specifications/e01-m04-02-npm-selection.md). Cargo fetch/metadata do not compile or run package
 code. Do not treat this result as authorization to run lifecycle/build scripts,
 procedural macros or application code. Unsupported graph/mode/archive semantics
 stop; propose the missing behavior with tests before changing dependencies.

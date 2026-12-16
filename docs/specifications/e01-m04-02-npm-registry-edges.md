@@ -8,7 +8,8 @@ Partial #21 after human-merged #60. Base main. Follow the
 `inspect_npm_registry_graph(manifest_bytes, lock_bytes)` first checks the existing
 exact-pin declared npm graph. Only then query canonical metadata. For each unique
 package/version, one response supplies publication/identity, artifact declaration
-and normal/dev/optional dependency pins. Compare those pins with every location's
+and selected normal/optional installed-package dependency pins. Root dev edges
+remain selected; see the [selection amendment](e01-m04-02-npm-selection.md). Compare those pins with every location's
 outgoing locked edges. Return immutable graph and registry evidence bound to the
 same input bytes, never an install permit. Injected lookups are controlled test
 seams, not an external approval API or trusted persisted evidence.
@@ -18,14 +19,15 @@ seams, not an external approval API or trusted persisted evidence.
 | REGEDGE-1 | Reject unsupported/malformed local graph before any lookup |
 | REGEDGE-2 | One strict response per unique npm candidate supplies age, source/checksum and exact dependency pins; retain existing transport limits |
 | REGEDGE-3 | Reject missing, extra or version-mismatched registry/locked edges at any location, including shared candidates with different local edges |
-| REGEDGE-4 | Share the exact-pin/unsupported-semantics predicate with local graph checks; reject malformed/range/peer/override declarations |
+| REGEDGE-4 | Share the exact-pin/unsupported-semantics predicate with local graph checks; reject malformed groups, selected ranges and unsupported peer/override semantics |
 | REGEDGE-5 | Preserve existing artifact/age-only API behavior and identity/endpoint/clock/source/hash comparisons; failures yield no partial result |
 
 Missing dependency groups mean an empty group, per the supported metadata shape;
-malformed groups reject. Compare the union of normal/dev/optional exact pins;
-conflicting groups reject. This deliberately conservative subset compares all
-three groups even where a real installer would omit published dev dependencies.
-Such a package may reject; do not infer installation-mode or platform coverage.
+malformed groups reject. Installed-package dev declarations retain object/string
+shape checks but add no selected edge. Compare selected normal/optional exact
+pins; conflicting selected groups reject. The amendment replaces the initial
+all-position dev union; the earlier slice evidence below remains historical.
+Do not infer wider installation-mode or platform coverage.
 The local root is bound to the supplied manifest, not looked up in the registry.
 
 ## Evidence and limits

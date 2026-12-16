@@ -122,8 +122,16 @@ def read_npm_exact_pins(entry, *, include_dev=True):
     _require(isinstance(entry, dict), 'Expected npm declaration object')
     _require(type(include_dev) is bool, 'Explicit npm root/installed selection required')
     unsupported = ('peerDependencies', 'peerDependenciesMeta', 'bundleDependencies',
-                   'bundledDependencies', 'workspaces', 'overrides')
+                   'bundledDependencies', 'workspaces')
     _require(not any(key in entry for key in unsupported), 'Unsupported npm edge semantics')
+    if 'overrides' in entry:
+        _require(not include_dev, 'Root npm overrides unsupported')
+        overrides = entry['overrides']
+        _require(isinstance(overrides, dict)
+                 and all(isinstance(key, str) and key for key in overrides),
+                 'Malformed unselected npm overrides')
+        # Installed publishers' overrides do not affect npm tree resolution.
+        # The existing root/installed context also controls dev edge selection.
     pins = {}
     for group in ('dependencies', 'devDependencies', 'optionalDependencies'):
         declarations = entry.get(group, {})

@@ -49,7 +49,11 @@ class NpmGraphTests(unittest.TestCase):
                         m,l=inputs(); data=json.loads(m); data[key]={}; m=json.dumps(data).encode()
                     elif where=='root':m,l=inputs(root_extra={key:{}})
                     else:m,l=inputs(extra={'node_modules/beta':entry('beta',**{key:{}})})
-                    with self.assertRaises(GraphRejected):inspect_npm_edges(m,l)
+                    if key == 'overrides' and where == 'package':
+                        # Installed publisher overrides never alter selected edges.
+                        self.assertEqual(inspect_npm_edges(m,l).edges, inspect_npm_edges(*inputs()).edges)
+                    else:
+                        with self.assertRaises(GraphRejected):inspect_npm_edges(m,l)
 
     def test_nested_versions_keep_locations_distinct(self):
         m,l=inputs(manifest_extra={'dependencies':{'alpha':'1.0.0','beta':'1.0.0'}},

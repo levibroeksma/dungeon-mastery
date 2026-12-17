@@ -74,6 +74,22 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual({call.args for call in lookup.call_args_list},
                              {('npm', 'fixture-parent', '1.0.0'), ('npm', 'fixture-leaf', '1.0.0')})
 
+    def test_caret_security_profile_is_explicit_and_keeps_full_dependency_review(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = repository(Path(temp)); locked(root)
+            path = root / 'package-lock.json'; data = json.loads(path.read_text())
+            data['packages']['node_modules/fixture-parent']['dependencies']['fixture-leaf'] = '^1.0.0'
+            path.write_text(json.dumps(data))
+            with patch('security_review.fetch_advisories', side_effect=advisory) as lookup, \
+                 patch('security_review.fetch_npm_execution_review', return_value={'install_hooks': [], 'has_bin': False, 'gypfile': False}):
+                with self.assertRaises(ReviewRejected): review_project(root)
+                lookup.assert_not_called()
+                report = require_clean_review(root, npm_runtime_caret=True)
+                self.assertEqual(report['npm_requirement_profile'], 'stable-runtime-caret-v1')
+                self.assertEqual(lookup.call_count, 2)
+                for invalid in (1, None, 'true'):
+                    with self.assertRaises(ReviewRejected): review_project(root, npm_runtime_caret=invalid)
+
     def test_all_severities_block_including_transitive_finding(self):
         for severity in ('critical', 'high', 'medium', 'low', 'unknown'):
             with self.subTest(severity=severity), tempfile.TemporaryDirectory() as temp:

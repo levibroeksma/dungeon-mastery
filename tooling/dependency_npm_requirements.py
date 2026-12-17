@@ -29,7 +29,7 @@ def matches_stable_requirement(requirement, selected):
 
     Unsupported syntax rejects instead of guessing. False denotes a supported
     interval mismatch, never a request to select/install a replacement version.
-    The production gate remains exact-only until separately integrated/proved.
+    Comparison alone grants no admission; the gate requires its explicit validated profile.
     """
     if not isinstance(requirement, str):
         raise RequirementRejected('Explicit requirement text required')

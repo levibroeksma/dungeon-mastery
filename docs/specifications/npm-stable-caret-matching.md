@@ -13,8 +13,8 @@ vuejs/core source commit4d464dc86a2861b6bc2aff36c3a5850ccb2d3f7c. Its runtime
 declarations include exact Vue3.5.47 and full stable carets: @babel/parser^7.29.12,
 estree-walker^2.0.2, magic-string^0.30.21, postcss^8.5.32, source-map-js^1.3.0.
 Canonical source: <https://registry.npmjs.org/%40vue%2Fcompiler-sfc>.
-The current fetch_npm_declared_package call rejects those unsupported runtime
-requirements before any artifact download. This is correct current behavior.
+At the recorded baseline the exact-only fetch_npm_declared_package call rejected
+those runtime requirements before artifacts. That remains the strict-default behavior.
 Inspected caret lower-bound records are observations, not resolution/selection
 or proof of a complete admissible graph. No package candidate is approved here.
 
@@ -59,7 +59,9 @@ pins exact and all unimplemented peer/optional/workspace/source/target modes
 blocked. Prove fixed-lock reproduction and negative mismatch/young/byte cases
 through actual disposable offline npm before any real package change. Preserve
 #72's security preflight and all remaining source/48-hour/graph/byte controls.
-Until that integration is accepted, the production gate remains exact-only.
+The [integration specification](npm-runtime-caret-integration.md) records the
+separate opt-in profile and its evidence. The default remains exact-only;
+comparison or synthetic proof alone does not authorize a real package graph.
 
 ## Evidence
 

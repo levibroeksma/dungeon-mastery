@@ -101,3 +101,11 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/tests/test_native_typescript.py
+      - name: Prove opt-in caret graph materialization with disposable packages
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/tests/test_dependency_npm_caret.py

@@ -103,3 +103,10 @@ Cargo build scripts/procedural macros require archive/source review before a
 future build profile; native Rust currently rejects external dependencies.
 No universal vulnerability detection, exploitability proof or untrusted-code
 sandbox is claimed. Native output/time limits retain their documented bounds.
+
+For a separately reviewed installed-runtime stable-caret graph, use
+`python3 tooling/security_review.py --project . --npm-runtime-caret` before the
+matching materialization profile. Both reports record the profile. Root pins
+remain exact; all other unsupported modes and security blockers still apply.
+The default and the fixed TS CLI remain exact-only. A successful interval match
+or security report never replaces fresh graph/age/byte/source/execution proof.

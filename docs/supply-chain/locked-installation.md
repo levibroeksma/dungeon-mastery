@@ -67,3 +67,12 @@ manifest pair; it rejects other persistent npm/Cargo setup. The
 uses this same fresh gate before compiler loading. Structural checks or a
 materialization report never grant general package execution approval. Further
 package setup needs its own reviewed diff and full local/CI gate integration.
+
+The optional npm-only `--npm-runtime-caret` profile permits full stable carets in
+installed runtime declarations, with exact root pins and already selected exact
+locked versions. It does not resolve/select versions or enable unsupported
+optional/peer/workspace/platform modes. Use the same explicit profile in the
+[security review](security-review.md) first. Registry, lock and verified archive
+raw declarations must agree; all age/source/graph/byte/offline safeguards remain.
+The default is exact-only; Cargo rejects the npm-only flag. No real candidate or
+package-code execution is approved by enabling this syntax profile.

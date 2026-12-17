@@ -5,7 +5,8 @@ import tomllib
 from dependency_locks import LockInventory, LockRejected, read_cargo_lock, read_npm_lock
 from dependency_json import loads as read_json
 from dependency_metadata import MetadataRejected, validate_exact_candidate
-from dependency_npm_requirements import RequirementRejected, matches_stable_requirement
+from dependency_npm_requirements import RequirementRejected, matches_stable_requirement, matches_peer_requirement
+from dependency_npm_peers import PeerRejected, read_npm_peers
 
 
 class GraphRejected(ValueError):
@@ -114,20 +115,28 @@ class DeclaredNpmGraph:
     nodes: tuple
     edges: tuple
     declarations: tuple = ()
+    peer_declarations: tuple = ()
+    peer_edges: tuple = ()
 
 
-def read_npm_requirements(entry, *, include_dev=True, runtime_caret=False):
+def read_npm_requirements(entry, *, include_dev=True, runtime_caret=False, runtime_peers=False):
     """Select root dev edges only; installed packages exclude their publisher tools.
 
     Runtime carets are explicit and installed-only; root pins stay exact.
     This pure declaration check is not registry authenticity or install proof.
     """
     _require(isinstance(entry, dict), 'Expected npm declaration object')
-    _require(type(include_dev) is bool and type(runtime_caret) is bool,
-             'Explicit npm root/installed profile required')
-    unsupported = ('peerDependencies', 'peerDependenciesMeta', 'bundleDependencies',
-                   'bundledDependencies', 'workspaces')
+    _require(all(type(value) is bool for value in (include_dev, runtime_caret, runtime_peers))
+             and (not runtime_peers or runtime_caret), 'Explicit npm root/installed profile required')
+    unsupported = ('bundleDependencies', 'bundledDependencies', 'workspaces')
+    if not runtime_peers or include_dev:
+        unsupported += ('peerDependencies', 'peerDependenciesMeta')
     _require(not any(key in entry for key in unsupported), 'Unsupported npm edge semantics')
+    if runtime_peers and not include_dev:
+        try:
+            read_npm_peers(entry)
+        except PeerRejected:
+            raise GraphRejected('Unsupported npm peer declaration') from None
     if 'overrides' in entry:
         _require(not include_dev, 'Root npm overrides unsupported')
         overrides = entry['overrides']
@@ -165,20 +174,26 @@ def read_npm_exact_pins(entry, *, include_dev=True):
     return read_npm_requirements(entry, include_dev=include_dev)
 
 
-def _npm_target(parent, name, records):
+def _npm_container(location):
+    return location.rsplit('/node_modules/', 1)[0] if '/node_modules/' in location else ''
+
+
+def _npm_target(parent, name, records, *, required=True):
     while True:
         location = (parent + '/' if parent else '') + 'node_modules/' + name
         if location in records:
             return records[location]
         if not parent:
-            raise GraphRejected('Missing npm locked edge')
-        parent = parent.rsplit('/node_modules/', 1)[0] if '/node_modules/' in parent else ''
+            _require(not required, 'Missing npm locked edge')
+            return None
+        parent = _npm_container(parent)
 
 
-def inspect_npm_edges(manifest, lock, *, runtime_caret=False):
+def inspect_npm_edges(manifest, lock, *, runtime_caret=False, runtime_peers=False):
     """Check supplied nearest candidates; never select versions or permit install."""
     try:
-        _require(type(runtime_caret) is bool, 'Explicit npm requirement profile required')
+        _require(type(runtime_caret) is bool and type(runtime_peers) is bool
+                 and (not runtime_peers or runtime_caret), 'Explicit npm requirement profile required')
         inventory = read_npm_lock(manifest, lock)
         # The shared reader has already checked byte bounds, JSON keys and source syntax.
         m, data = read_json(manifest), read_json(lock)
@@ -187,8 +202,10 @@ def inspect_npm_edges(manifest, lock, *, runtime_caret=False):
         validate_exact_candidate(root[1], root[2])
         records = {record.location: record for record in inventory.records}
         edges, declarations = set(), []
+        peer_edges, peer_declarations = set(), []
         for parent, entry in data['packages'].items():
-            requirements = read_npm_requirements(entry, include_dev=(parent == ''), runtime_caret=runtime_caret)
+            requirements = read_npm_requirements(entry, include_dev=(parent == ''),
+                                                 runtime_caret=runtime_caret, runtime_peers=runtime_peers)
             declarations.append((parent, tuple(sorted(requirements.items()))))
             for name, version in requirements.items():
                 target = _npm_target(parent, name, records)
@@ -196,13 +213,28 @@ def inspect_npm_edges(manifest, lock, *, runtime_caret=False):
                            if version.startswith('^') else target.version == version)
                 _require(target.package == name and matches, 'Nearest npm locked candidate differs')
                 edges.add((parent, target.location))
+            if runtime_peers:
+                peers = read_npm_peers(entry) if parent else ()
+                peer_declarations.append((parent, peers))
+                for name, requirement, optional in peers:
+                    _require(parent + '/node_modules/' + name not in records,
+                             'Peer provider inside dependent is unsupported')
+                    target = _npm_target(_npm_container(parent), name, records, required=False)
+                    if target is None:
+                        _require(optional, 'Missing required npm peer provider')
+                        continue
+                    _require(target.package == name and matches_peer_requirement(requirement, target.version),
+                             'Nearest npm peer provider differs')
+                    peer_edges.add((parent, target.location))
+        edges.update(peer_edges)
         outgoing = {location: set() for location in data['packages']}
         for parent, child in edges:
             outgoing[parent].add(child)
         _require_reachable('', outgoing)
         nodes = (root, *sorted((r.location, r.package, r.version) for r in inventory.records))
-        return DeclaredNpmGraph(inventory, root, nodes, tuple(sorted(edges)), tuple(sorted(declarations)))
+        return DeclaredNpmGraph(inventory, root, nodes, tuple(sorted(edges)), tuple(sorted(declarations)),
+                                tuple(sorted(peer_declarations)), tuple(sorted(peer_edges)))
     except GraphRejected:
         raise
-    except (LockRejected, MetadataRejected, RequirementRejected, ValueError, UnicodeError, RecursionError):
+    except (LockRejected, MetadataRejected, RequirementRejected, PeerRejected, ValueError, UnicodeError, RecursionError):
         raise GraphRejected('npm declared graph malformed or unsupported') from None

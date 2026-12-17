@@ -44,3 +44,21 @@ def matches_stable_requirement(requirement, selected):
     # Stable carets cannot change the first nonzero component or an earlier one.
     # For ^0.0.p this includes the patch, so only that stable patch can match.
     return candidate >= minimum and candidate[:pivot + 1] == minimum[:pivot + 1]
+
+
+def matches_peer_requirement(requirement, selected):
+    """Peer-only stable subset; no provider selection or install permission.
+
+    Reuse exact/caret semantics. Add only literal *, >=M.m.p and <M for the
+    observed Vue/Volar peers. Runtime requirements retain their stricter API.
+    """
+    if not isinstance(requirement, str) or len(requirement) > MAX_VERSION_LENGTH:
+        raise RequirementRejected('Bounded peer requirement text required')
+    candidate = _stable(selected)
+    if requirement == '*':
+        return True
+    if requirement.startswith('>='):
+        return candidate >= _stable(requirement[2:])
+    if requirement.startswith('<'):
+        return candidate[0] < _stable(requirement[1:] + '.0.0')[0]
+    return matches_stable_requirement(requirement, selected)

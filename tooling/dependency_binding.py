@@ -82,27 +82,28 @@ class NpmRegistryGraph:
     registry: RegistryBinding
 
 
-def inspect_npm_registry_graph(manifest, lock, *, lookup=None):
+def inspect_npm_registry_graph(manifest, lock, *, lookup=None, runtime_caret=False):
     """Fresh npm graph/declaration evidence, never installation approval."""
     try:
-        graph = inspect_npm_edges(manifest, lock)
+        _require(type(runtime_caret) is bool, 'Explicit npm requirement profile required')
+        graph = inspect_npm_edges(manifest, lock, runtime_caret=runtime_caret)
         _require(lookup is None or callable(lookup), 'Registry lookup must be callable')
         packages = {}
 
         def declarations(ecosystem, name, version):
-            record = (fetch_npm_declared_package(name, version) if lookup is None
-                      else lookup(ecosystem, name, version))
+            if lookup is None:
+                record = fetch_npm_declared_package(name, version, runtime_caret=runtime_caret)
+            else:
+                record = (lookup(ecosystem, name, version, npm_runtime_caret=True) if runtime_caret
+                          else lookup(ecosystem, name, version))
             _require(isinstance(record, NpmPackageEvidence), 'Invalid npm package evidence')
             packages[(name, version)] = record
             return record.declaration
 
         registry = inspect_locked_registry('npm', manifest, lock, lookup=declarations)
         _require(graph.inventory == registry.inventory, 'Graph and registry inputs differ')
-        nodes = {location: (name, version) for location, name, version in graph.nodes}
-        outgoing = {location: set() for location in nodes}
-        for parent, child in graph.edges:
-            outgoing[parent].add(nodes[child])
-        expected = {checked.entry: outgoing[checked.entry.location] for checked in registry.entries}
+        declarations = dict(graph.declarations)
+        expected = {checked.entry: declarations[checked.entry.location] for checked in registry.entries}
         _require_matching_registry_edges(registry, packages, expected)
         return NpmRegistryGraph(graph, registry)
     except BindingRejected:

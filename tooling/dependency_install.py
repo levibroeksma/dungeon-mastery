@@ -22,7 +22,7 @@ from urllib.request import Request, build_opener
 from dependency_artifacts import MAX_ARTIFACT_BYTES, match_artifact_bytes
 from native_process import NativeProcessRejected, run_captured
 from dependency_binding import inspect_npm_registry_graph, inspect_cargo_registry_graph
-from dependency_graph import read_npm_exact_pins, read_cargo_exact_pins
+from dependency_graph import read_npm_requirements, read_cargo_exact_pins
 from dependency_locks import MAX_INPUT_BYTES, require_matching_inputs
 from dependency_registry import (RejectRedirect, fetch_npm_declared_package,
                                  fetch_cargo_declared_package)
@@ -49,8 +49,12 @@ def _read(path, limit):
     return body
 
 
-def fetch_package(ecosystem, name, version):
+def fetch_package(ecosystem, name, version, *, npm_runtime_caret=False):
     """Fresh canonical metadata only. Tests replace this function, never CLI flags."""
+    _require(type(npm_runtime_caret) is bool and (not npm_runtime_caret or ecosystem == 'npm'),
+             'Unsupported dependency requirement profile')
+    if ecosystem == 'npm' and npm_runtime_caret:
+        return fetch_npm_declared_package(name, version, runtime_caret=True)
     fetch = fetch_npm_declared_package if ecosystem == 'npm' else fetch_cargo_declared_package
     return fetch(name, version)
 
@@ -110,10 +114,10 @@ def _unpack(body, prefix):
     return files
 
 
-def _archive_manifest(ecosystem, entry, files, pins):
+def _archive_manifest(ecosystem, entry, files, pins, *, npm_runtime_caret=False):
     if ecosystem == 'npm':
         manifest = json.loads(files['package.json'])
-        actual = set(read_npm_exact_pins(manifest, include_dev=False).items())
+        actual = set(read_npm_requirements(manifest, include_dev=False, runtime_caret=npm_runtime_caret).items())
         _require(not any(k in manifest for k in ('os', 'cpu', 'libc')),
                  'Platform-dependent npm archive unsupported')
         name, version = manifest.get('name'), manifest.get('version')
@@ -231,7 +235,7 @@ def _verify_native_result(ecosystem, work, packages, inventory):
         _verify_files(work / 'vendor', expected)
 
 
-def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha256):
+def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha256, npm_runtime_caret=False):
     """Fresh evidence and verified archives -> fixed offline native commands.
 
     No serialized approval is trusted. Expected hashes are a reviewed input binding,
@@ -241,6 +245,8 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
     try:
         _require(platform.system() == 'Linux', 'Only the tested Linux installation profile is supported')
         _require(ecosystem in ('npm', 'cargo'), 'Unsupported ecosystem')
+        _require(type(npm_runtime_caret) is bool and (not npm_runtime_caret or ecosystem == 'npm'),
+                 'Unsupported dependency requirement profile')
         _require(all(type(value) is str and re.fullmatch('[0-9a-f]{64}', value)
                      for value in (manifest_sha256, lock_sha256)), 'Expected input hash evidence required')
         project, destination = Path(project).resolve(), Path(destination).absolute()
@@ -261,7 +267,8 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
                      and root['package'].keys() <= {'name', 'version', 'edition'},
                      'Unsupported Cargo root installation mode')
             inspect = inspect_cargo_registry_graph
-        result = inspect(manifest, lock, lookup=fetch_package)
+        result = (inspect(manifest, lock, lookup=fetch_package, runtime_caret=npm_runtime_caret)
+                  if ecosystem == 'npm' else inspect(manifest, lock, lookup=fetch_package))
         _require(len(result.registry.entries) <= MAX_PACKAGES, 'Too many locked locations')
         _require(not any(set(c.entry.flags) & {'optional', 'devOptional'} for c in result.registry.entries),
                  'Optional native installation unsupported')
@@ -281,10 +288,9 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
             _require(expanded <= MAX_TOTAL_BYTES, 'Total expanded bytes exceed limit')
             graph = result.graph
             if ecosystem == 'npm':
-                nodes = {location: (name, version) for location, name, version in graph.nodes}
-                pins = {nodes[child] for parent, child in graph.edges if parent == entry.location}
+                pins = set(dict(graph.declarations)[entry.location])
             else: pins = {child for parent, child in graph.edges if parent == key}
-            _archive_manifest(ecosystem, entry, files, pins)
+            _archive_manifest(ecosystem, entry, files, pins, npm_runtime_caret=npm_runtime_caret)
             packages.append((entry, body, files, match))
         boundary = datetime.now(timezone.utc)
         _require(all(boundary >= c.evidence.registry.retrieved_at for c in result.registry.entries),
@@ -313,6 +319,7 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
                           for e, _, _, m in packages for c in result.registry.entries if c.entry == e]}
             if ecosystem == 'npm':
                 report['npm_selection'] = {'root_dev': True, 'installed_package_dev': False}
+                report['npm_requirement_profile'] = 'stable-runtime-caret-v1' if npm_runtime_caret else 'exact-v1'
             (work / 'dependency-evidence.json').write_text(json.dumps(report, indent=2) + '\n')
             _require(not destination.exists(), 'Output appeared during installation')
             work.rename(destination)
@@ -331,10 +338,12 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--manifest-sha256', required=True)
     parser.add_argument('--lock-sha256', required=True)
+    parser.add_argument('--npm-runtime-caret', action='store_true')
     args = parser.parse_args()
     try:
         report = install_locked(args.ecosystem, args.project, args.output,
-                                manifest_sha256=args.manifest_sha256, lock_sha256=args.lock_sha256)
+                                manifest_sha256=args.manifest_sha256, lock_sha256=args.lock_sha256,
+                                npm_runtime_caret=args.npm_runtime_caret)
     except InstallRejected as error:
         print('BLOCKED: ' + str(error), file=sys.stderr)
         return 1

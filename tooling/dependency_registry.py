@@ -12,7 +12,7 @@ from dependency_metadata import (MetadataRejected, VersionMetadata,
                                  validate_exact_candidate, validate_check_clock,
                                  validate_npm_version, validate_cargo_version)
 
-from dependency_graph import GraphRejected, read_npm_exact_pins, read_cargo_exact_pin
+from dependency_graph import GraphRejected, read_npm_requirements, read_cargo_exact_pin
 
 from dependency_locks import (DeclaredArtifact, LockRejected, CARGO_REGISTRY_SOURCE,
                               validate_declared_artifact)
@@ -173,12 +173,13 @@ def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
     return _declared_artifact(ecosystem, version, evidence, document)
 
 
-def fetch_npm_declared_package(package, version, *, clock=None):
-    """One response for npm identity, age, artifact and supported exact edge pins."""
+def fetch_npm_declared_package(package, version, *, clock=None, runtime_caret=False):
+    """One response for identity, age, artifact and raw supported requirements."""
+    _require(type(runtime_caret) is bool, 'Explicit npm requirement profile required')
     evidence, document = _lookup_version('npm', package, version, clock=clock)
     declaration = _declared_artifact('npm', version, evidence, document)
     try:
-        pins = read_npm_exact_pins(document['versions'][version], include_dev=False)
+        pins = read_npm_requirements(document['versions'][version], include_dev=False, runtime_caret=runtime_caret)
         return NpmPackageEvidence(declaration, tuple(sorted(pins.items())))
     except (GraphRejected, MetadataRejected):
         raise RegistryRejected('npm dependency declarations unavailable or unsupported') from None

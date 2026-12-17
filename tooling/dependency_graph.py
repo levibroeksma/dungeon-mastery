@@ -5,6 +5,7 @@ import tomllib
 
 from dependency_locks import LockInventory, LockRejected, read_cargo_lock, read_npm_lock
 from dependency_metadata import MetadataRejected, validate_exact_candidate
+from dependency_npm_requirements import RequirementRejected, matches_stable_requirement
 
 
 class GraphRejected(ValueError):
@@ -112,15 +113,18 @@ class DeclaredNpmGraph:
     root: tuple
     nodes: tuple
     edges: tuple
+    declarations: tuple = ()
 
 
-def read_npm_exact_pins(entry, *, include_dev=True):
+def read_npm_requirements(entry, *, include_dev=True, runtime_caret=False):
     """Select root dev edges only; installed packages exclude their publisher tools.
 
+    Runtime carets are explicit and installed-only; root pins stay exact.
     This pure declaration check is not registry authenticity or install proof.
     """
     _require(isinstance(entry, dict), 'Expected npm declaration object')
-    _require(type(include_dev) is bool, 'Explicit npm root/installed selection required')
+    _require(type(include_dev) is bool and type(runtime_caret) is bool,
+             'Explicit npm root/installed profile required')
     unsupported = ('peerDependencies', 'peerDependenciesMeta', 'bundleDependencies',
                    'bundledDependencies', 'workspaces')
     _require(not any(key in entry for key in unsupported), 'Unsupported npm edge semantics')
@@ -136,15 +140,29 @@ def read_npm_exact_pins(entry, *, include_dev=True):
     for group in ('dependencies', 'devDependencies', 'optionalDependencies'):
         declarations = entry.get(group, {})
         _require(isinstance(declarations, dict), 'Malformed npm edge declarations')
+        _require(not runtime_caret or group != 'optionalDependencies' or not declarations,
+                 'Optional npm requirements unsupported in caret mode')
         if group == 'devDependencies' and not include_dev:
             _require(all(isinstance(name, str) and name and isinstance(value, str) and value
                          for name, value in declarations.items()), 'Malformed unselected npm dev declarations')
             continue
         for name, version in declarations.items():
-            validate_exact_candidate(name, version)
+            if runtime_caret and not include_dev and isinstance(version, str) and version.startswith('^'):
+                validate_exact_candidate(name, version[1:])
+                try:
+                    _require(matches_stable_requirement(version, version[1:]), 'Unsupported npm caret')
+                except RequirementRejected:
+                    raise GraphRejected('Unsupported npm runtime requirement') from None
+            else:
+                validate_exact_candidate(name, version)
             _require(name not in pins or pins[name] == version, 'Conflicting npm exact pins')
             pins[name] = version
     return pins
+
+
+def read_npm_exact_pins(entry, *, include_dev=True):
+    """Legacy exact-only interface; caret support is never implicit."""
+    return read_npm_requirements(entry, include_dev=include_dev)
 
 
 def _npm_target(parent, name, records):
@@ -157,9 +175,10 @@ def _npm_target(parent, name, records):
         parent = parent.rsplit('/node_modules/', 1)[0] if '/node_modules/' in parent else ''
 
 
-def inspect_npm_edges(manifest, lock):
-    """Inspect exact declared npm locations only; never select versions or install."""
+def inspect_npm_edges(manifest, lock, *, runtime_caret=False):
+    """Check supplied nearest candidates; never select versions or permit install."""
     try:
+        _require(type(runtime_caret) is bool, 'Explicit npm requirement profile required')
         inventory = read_npm_lock(manifest, lock)
         # The shared reader has already checked byte bounds, JSON keys and source syntax.
         m, data = json.loads(manifest), json.loads(lock)
@@ -167,20 +186,23 @@ def inspect_npm_edges(manifest, lock):
         root = ('', m.get('name'), m.get('version'))
         validate_exact_candidate(root[1], root[2])
         records = {record.location: record for record in inventory.records}
-        edges = set()
+        edges, declarations = set(), []
         for parent, entry in data['packages'].items():
-            for name, version in read_npm_exact_pins(entry, include_dev=(parent == '')).items():
+            requirements = read_npm_requirements(entry, include_dev=(parent == ''), runtime_caret=runtime_caret)
+            declarations.append((parent, tuple(sorted(requirements.items()))))
+            for name, version in requirements.items():
                 target = _npm_target(parent, name, records)
-                _require((target.package, target.version) == (name, version),
-                         'Nearest npm locked candidate differs')
+                matches = (matches_stable_requirement(version, target.version)
+                           if version.startswith('^') else target.version == version)
+                _require(target.package == name and matches, 'Nearest npm locked candidate differs')
                 edges.add((parent, target.location))
         outgoing = {location: set() for location in data['packages']}
         for parent, child in edges:
             outgoing[parent].add(child)
         _require_reachable('', outgoing)
         nodes = (root, *sorted((r.location, r.package, r.version) for r in inventory.records))
-        return DeclaredNpmGraph(inventory, root, nodes, tuple(sorted(edges)))
+        return DeclaredNpmGraph(inventory, root, nodes, tuple(sorted(edges)), tuple(sorted(declarations)))
     except GraphRejected:
         raise
-    except (LockRejected, MetadataRejected, ValueError, UnicodeError, RecursionError):
+    except (LockRejected, MetadataRejected, RequirementRejected, ValueError, UnicodeError, RecursionError):
         raise GraphRejected('npm declared graph malformed or unsupported') from None

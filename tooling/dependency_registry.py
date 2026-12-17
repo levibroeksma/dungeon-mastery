@@ -2,12 +2,12 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.client import HTTPException
-import json
 import re
 from urllib.error import URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from dependency_json import loads as read_json
 from dependency_metadata import (MetadataRejected, VersionMetadata,
                                  validate_exact_candidate, validate_check_clock,
                                  validate_npm_version, validate_cargo_version)
@@ -66,18 +66,6 @@ def metadata_endpoint(ecosystem, package, version):
     return 'https://crates.io/api/v1/crates/' + quote(package, safe='') + '/' + quote(version, safe='')
 
 
-def _unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        _require(key not in result, 'Duplicate metadata JSON key')
-        result[key] = value
-    return result
-
-
-def _invalid_constant(value):
-    raise RegistryRejected('Non-finite metadata JSON number')
-
-
 def _read_document(endpoint):
     # Production endpoints come from metadata_endpoint; a response cannot raise its budget.
     limit = MAX_NPM_BYTES if endpoint.startswith('https://registry.npmjs.org/') else MAX_BYTES
@@ -103,8 +91,7 @@ def _read_document(endpoint):
         _require(isinstance(body, bytes) and len(body) <= limit,
                  'Registry response exceeds metadata limit')
         _require(length is None or len(body) == int(length), 'Registry response length mismatch')
-    document = json.loads(body.decode('utf-8'), object_pairs_hook=_unique_object,
-                          parse_constant=_invalid_constant)
+    document = read_json(body)
     _require(isinstance(document, dict), 'Registry JSON must be an object')
     return document
 
@@ -245,3 +232,39 @@ def fetch_cargo_declared_package(package, version, *, clock=None):
     except (GraphRejected, MetadataRejected, OSError, URLError, HTTPException,
             ValueError, RecursionError, KeyError, TypeError):
         raise RegistryRejected('Cargo dependency metadata unavailable or unsupported') from None
+
+
+def npm_execution_capabilities(manifest):
+    """Potential lifecycle/native capabilities; no command text or permission."""
+    _require(isinstance(manifest, dict), 'Malformed npm capability object')
+    scripts = manifest.get('scripts', {})
+    _require(isinstance(scripts, dict) and all(
+        isinstance(k, str) and k and isinstance(v, str) for k, v in scripts.items()),
+        'Malformed npm script metadata')
+    bins = manifest.get('bin')
+    _require('bin' not in manifest or (isinstance(bins, str) and bool(bins)) or (
+        isinstance(bins, dict) and all(isinstance(k, str) and k and isinstance(v, str) and v
+                                      for k, v in bins.items())), 'Malformed npm bin metadata')
+    gyp = manifest.get('gypfile', False)
+    _require(type(gyp) is bool, 'Malformed npm native build metadata')
+    hooks = ('preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare')
+    return {'install_hooks': [name for name in hooks if name in scripts], 'has_bin': bool(bins), 'gypfile': gyp}
+
+
+def fetch_npm_execution_review(package, version):
+    """Fresh age/source evidence plus capabilities, not execution approval.
+
+    Publisher dev scripts are unselected. The union includes root lifecycle
+    hooks, not a claim that every hook runs in every consumer mode. Bin presence
+    is disclosed; script-free materialization never links or invokes those bins.
+    """
+    try:
+        evidence, document = _lookup_version('npm', package, version)
+        capabilities = npm_execution_capabilities(document['versions'][version])
+        return {'metadata_endpoint': evidence.endpoint,
+                'published_at': evidence.metadata.published_at.isoformat(),
+                'checked_at': evidence.retrieved_at.isoformat(), **capabilities}
+    except RegistryRejected:
+        raise
+    except (ValueError, KeyError, TypeError, RecursionError):
+        raise RegistryRejected('npm execution metadata unavailable or malformed') from None

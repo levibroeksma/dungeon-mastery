@@ -9,6 +9,10 @@ authorize installing a toolchain or creating a lockfile.
 After owner acceptance of the gate, supply the reviewed **literal** SHA-256
 values for the manifest and lockfile. Do not recalculate them automatically
 inside an install command: that would silently approve a changed input binding.
+From the owned Git root, first run the [repository security review](security-review.md)
+against intended staged/working bytes. Fix findings or missing evidence before
+proceeding; a saved report is not approval. The generic materializer remains
+dependency-only and cannot authorize later code execution.
 Use a new output path with an existing parent directory:
 
 ```sh

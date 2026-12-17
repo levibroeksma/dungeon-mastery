@@ -22,6 +22,10 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(self.run_python('import os; os.write(1,b" first "); os.write(2,b"second\\n")'),
                          'first second')
 
+    def test_raw_output_preserves_git_path_framing(self):
+        self.assertEqual(self.run_python('import os; os.write(1,b" leading\\0trailing \\0")',
+                                         strip_output=False), ' leading\0trailing \0')
+
     def test_explicit_cwd_environment_and_closed_stdin(self):
         with tempfile.TemporaryDirectory() as temp:
             source = 'import os,json,sys; print(json.dumps([os.getcwd(), os.getenv("CAPTURE_FIXTURE"), os.getenv("CAPTURE_POISON"), sys.stdin.read()]))'

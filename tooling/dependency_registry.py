@@ -7,6 +7,7 @@ from urllib.error import URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from dependency_npm_peers import PeerRejected, read_npm_peers
 from dependency_json import loads as read_json
 from dependency_metadata import (MetadataRejected, VersionMetadata,
                                  validate_exact_candidate, validate_check_clock,
@@ -152,6 +153,7 @@ def _declared_artifact(ecosystem, version, evidence, document):
 class NpmPackageEvidence:
     declaration: RegistryArtifactEvidence
     dependencies: tuple
+    peers: tuple = ()
 
 
 def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
@@ -160,15 +162,17 @@ def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
     return _declared_artifact(ecosystem, version, evidence, document)
 
 
-def fetch_npm_declared_package(package, version, *, clock=None, runtime_caret=False):
+def fetch_npm_declared_package(package, version, *, clock=None, runtime_caret=False, runtime_peers=False):
     """One response for identity, age, artifact and raw supported requirements."""
-    _require(type(runtime_caret) is bool, 'Explicit npm requirement profile required')
+    _require(type(runtime_caret) is bool and type(runtime_peers) is bool
+             and (not runtime_peers or runtime_caret), 'Explicit npm requirement profile required')
     evidence, document = _lookup_version('npm', package, version, clock=clock)
     declaration = _declared_artifact('npm', version, evidence, document)
     try:
-        pins = read_npm_requirements(document['versions'][version], include_dev=False, runtime_caret=runtime_caret)
-        return NpmPackageEvidence(declaration, tuple(sorted(pins.items())))
-    except (GraphRejected, MetadataRejected):
+        pins = read_npm_requirements(document['versions'][version], include_dev=False, runtime_caret=runtime_caret, runtime_peers=runtime_peers)
+        peers = read_npm_peers(document['versions'][version]) if runtime_peers else ()
+        return NpmPackageEvidence(declaration, tuple(sorted(pins.items())), peers)
+    except (GraphRejected, MetadataRejected, PeerRejected):
         raise RegistryRejected('npm dependency declarations unavailable or unsupported') from None
 
 

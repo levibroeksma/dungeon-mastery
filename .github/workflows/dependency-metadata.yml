@@ -116,3 +116,11 @@ jobs:
           cd repository
           python3 -m unittest discover -s tooling/tests -p 'test_vue_toolchain.py' -v
           python3 tooling/tests/test_vue_toolchain.py
+      - name: Prove peer registry archive and offline npm boundaries with disposable packages
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/tests/test_dependency_npm_peer_install.py

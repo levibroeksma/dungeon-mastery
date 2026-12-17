@@ -39,6 +39,14 @@ and outcome. A failed stage stops subsequent execution. A scheduled finding
 makes the existing run fail; no separate messaging/dashboard service is added.
 GitHub scheduling/delivery is best-effort, not a response-time guarantee.
 
+For GitHub merge enforcement, the owner adds the implemented green **Dependency
+metadata tests** check from GitHub Actions to **protected-branches**, retaining
+Project identity and strict up-to-date checks. Follow
+[ADR 0001 owner configuration](../adr/0001-persistent-pr-bases.md#owner-configuration).
+A failing workflow stops execution but is not a platform merge block until its
+check is required. The agent does not acquire administration rights or claim
+this setting from green CI alone; verify the saved effective rules.
+
 ## Disposition and exceptions
 
 | Finding | Required action |

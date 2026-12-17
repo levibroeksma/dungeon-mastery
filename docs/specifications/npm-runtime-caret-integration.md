@@ -1,11 +1,13 @@
 # Opt-in stable runtime carets in the locked npm gate
 
-Status: dependent implementation draft, not installation approval. Partial #15.
-Primary parent: PR #73, head35d87f5d516ebdffd81e18bd76b5a9d42fc87c09,
-branch test/e01-npm-stable-caret. Root base: main9f84c136. Additional prerequisite:
-PR #72 security review and its effective required-check verification. Both owner
-merges, actual retarget/freshness/current CI and remaining preflight wiring are
-required before review readiness. Never merge this child into a parent work head.
+Status: implementation for owner review, partial #15. Original parent #73
+(head35d87f5) was owner-merged as bba54df225f69123aae0505025aed4320a13ff37;
+#72 was owner-merged as c629984fbe7dcd44f8d3174f01c2287ca8c7134d.
+Both merges were verified live. The work was preserved on its isolated branch,
+then locally merged with current main using verified project authorship. Resolve
+archive parsing with the shared strict JSON reader and the new requirement
+profile together. Root PR target is now main; no PR existed before retargeting.
+The prior #72 owner configuration request is unchanged and not reissued here.
 
 ## Goal and profile
 
@@ -56,22 +58,26 @@ cases and the actual disposable npm routine locally/CI. Preserve all old range
 rejections in the default mode. Red–Green–Refactor; record actual results and
 independent review in the draft PR. No Python-only/native-skip green claim.
 
-After owner merge of #72, refresh against current main and wire its security
-reader to the same explicit profile before readiness/real candidate admission;
-never copy a second security module into this stack. After #73 cleanup, verify
-actual retarget to main, child-only diff and no repeated parent changes. Keep the
-child draft while either prerequisite or this wiring/verification remains open.
+The merged security reader uses the same explicit --npm-runtime-caret profile,
+keeps root pins exact and reviews all selected package/advisory/hook evidence.
+Its default remains exact-only; reports record the chosen profile. The generic
+materializer still grants no package-code execution permission. A real candidate
+needs its own complete packet and source/execution review after this code is
+human-accepted; no Vue dependency is added here.
 
 ## Current draft evidence
 
 The new public-boundary suite first failed because install_locked did not accept
-the explicit profile (28 subcase errors). After core integration, eight new
-boundary tests and all193 tooling tests passed without changing legacy tests.
-Four actual offline npm materializations passed: normal and root-dev scopes,
-each repeated with the same lock. Verified payload bytes, profile evidence,
+the explicit profile (28 subcase errors). After core integration, ten new
+boundary tests and all195 pre-refresh tooling tests passed without changing legacy tests.
+Ten actual offline npm materializations passed: normal/dev roots, candidates
+above the minimum, zero-major carets and legacy exact prereleases, each repeated
+with the same lock. A separate metadata-only graph checks duplicate parent
+locations with distinct satisfying children. Verified payload bytes, profile evidence,
 unchanged originals/locks and nonexecution of install hooks were asserted under
 poisoned caller environment. Only generated synthetic tarballs were used.
 Current native npm11.19.1; gate code hash in these fixture reports:
 1b18882f8bc2f90d0a0dd88c261ed1b3c5b31fcd6df31aba4349cf72847fd726.
 These tests do not approve a real Vue package graph, advisory result or compiler
-execution. Independent review and actual draft CI remain to be recorded in PR.
+execution. Independent code review found no material bypass; the final refreshed/security
+profile and current-head CI evidence are recorded in the PR.

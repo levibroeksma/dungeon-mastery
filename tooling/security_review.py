@@ -104,7 +104,7 @@ def _secrets(inputs):
     return findings
 
 
-def _packages(inputs):
+def _packages(inputs, *, npm_runtime_caret=False):
     candidates, root_findings = set(), []
     pairs = (('package.json', 'package-lock.json', 'npm', inspect_npm_edges),
              ('Cargo.toml', 'Cargo.lock', 'cargo', inspect_cargo_edges))
@@ -113,7 +113,9 @@ def _packages(inputs):
         for folder in folders:
             names = [str(Path(folder) / name) for name in (manifest, lock)]
             _require(all(name in inputs for name in names), 'Incomplete manifest/lock pair')
-            graph = inspect(*(inputs[name] for name in names))
+            bodies = tuple(inputs[name] for name in names)
+            graph = (inspect(*bodies, runtime_caret=npm_runtime_caret) if ecosystem == 'npm'
+                     else inspect(*bodies))
             if ecosystem == 'npm':
                 capabilities = npm_execution_capabilities(read_json(inputs[names[0]]))
                 if capabilities['install_hooks'] or capabilities['gypfile']:
@@ -124,16 +126,17 @@ def _packages(inputs):
     return sorted(candidates), root_findings
 
 
-def review_project(project):
+def review_project(project, *, npm_runtime_caret=False):
     """Metadata only. No package artifacts, resolver, install or source execution."""
     try:
+        _require(type(npm_runtime_caret) is bool, 'Explicit npm requirement profile required')
         started = validate_check_clock(datetime.now(timezone.utc))
         root = Path(project).absolute(); inputs = _snapshot(root)
         findings = _secrets(inputs); packages = []
         # Do not transmit a candidate token embedded in malformed package metadata.
         local_findings = bool(findings)
         if not local_findings:
-            candidates, roots = _packages(inputs)
+            candidates, roots = _packages(inputs, npm_runtime_caret=npm_runtime_caret)
             findings.extend(roots); local_findings = bool(roots)
             if local_findings: candidates = []
             for ecosystem, package, version in candidates:
@@ -158,6 +161,7 @@ def review_project(project):
         return {'profile': 'working-tree-known-shapes-exact-lock-advisories',
                 'checked_at': finished.isoformat(),
                 'inventory_sha256': inventory.hexdigest(), 'files': len(inputs),
+                'npm_requirement_profile': 'stable-runtime-caret-v1' if npm_runtime_caret else 'exact-v1',
                 'dependency_review': 'not-run-local-findings' if local_findings else 'complete',
                 'packages': packages, 'findings': findings}
     except ReviewRejected:
@@ -166,8 +170,8 @@ def review_project(project):
         raise ReviewRejected('Security review evidence unavailable or rejected') from None
 
 
-def require_clean_review(project):
-    report = review_project(project)
+def require_clean_review(project, *, npm_runtime_caret=False):
+    report = review_project(project, npm_runtime_caret=npm_runtime_caret)
     _require(not report['findings'], 'Security findings block execution; use the review CLI for fixed identifiers')
     return report
 
@@ -175,9 +179,10 @@ def require_clean_review(project):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--project', type=Path, required=True)
+    parser.add_argument('--npm-runtime-caret', action='store_true')
     args = parser.parse_args()
     try:
-        report = review_project(args.project)
+        report = review_project(args.project, npm_runtime_caret=args.npm_runtime_caret)
     except ReviewRejected as error:
         print(json.dumps({'outcome': 'blocked', 'reason': str(error)})); return 1
     print(json.dumps(report, sort_keys=True))

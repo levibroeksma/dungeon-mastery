@@ -82,7 +82,16 @@ For the fixed dependency-only Vue compiler graph, use the
 whole-repository preflight and this full gate with reviewed literal bindings.
 It grants no compiler loading/execution permission.
 
-The [local peer-graph specification](../specifications/npm-peer-graph.md) adds
-metadata-only checks for supplied providers. The registry/archive materializer
-and security reader still reject peers; neither CLI exposes that local opt-in.
-A locally valid peer graph is not permission to install or reuse old evidence.
+For a separately reviewed peer graph, the [peer integration](../specifications/npm-peer-installation.md)
+adds `--npm-runtime-peers` together with `--npm-runtime-caret` in both security
+review and npm materialization. Defaults still reject peers. The full route
+correlates raw peer requirements and optional markers at every locked location,
+fresh registry response and verified archive, and records the peer profile.
+Absent optional peers are not selected; a supplied provider must materialize
+exactly. Root peers and other unsupported modes remain blocked. Cargo install/
+fetch reject npm-only options. A local graph or saved report is not permission.
+
+Run `python3 tooling/tests/test_dependency_npm_peer_install.py` for the six actual
+disposable offline CLI proofs; the same command runs in CI. Boundary discovery
+adds negative registry/archive/profile/age/input/byte and security checks without
+native package execution. This qualification approves no real Vue candidate.

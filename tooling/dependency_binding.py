@@ -82,19 +82,21 @@ class NpmRegistryGraph:
     registry: RegistryBinding
 
 
-def inspect_npm_registry_graph(manifest, lock, *, lookup=None, runtime_caret=False):
+def inspect_npm_registry_graph(manifest, lock, *, lookup=None, runtime_caret=False, runtime_peers=False):
     """Fresh npm graph/declaration evidence, never installation approval."""
     try:
-        _require(type(runtime_caret) is bool, 'Explicit npm requirement profile required')
-        graph = inspect_npm_edges(manifest, lock, runtime_caret=runtime_caret)
+        _require(type(runtime_caret) is bool and type(runtime_peers) is bool
+                 and (not runtime_peers or runtime_caret), 'Explicit npm requirement profile required')
+        graph = inspect_npm_edges(manifest, lock, runtime_caret=runtime_caret, runtime_peers=runtime_peers)
         _require(lookup is None or callable(lookup), 'Registry lookup must be callable')
         packages = {}
 
         def declarations(ecosystem, name, version):
             if lookup is None:
-                record = fetch_npm_declared_package(name, version, runtime_caret=runtime_caret)
+                record = fetch_npm_declared_package(name, version, runtime_caret=runtime_caret, runtime_peers=runtime_peers)
             else:
-                record = (lookup(ecosystem, name, version, npm_runtime_caret=True) if runtime_caret
+                record = (lookup(ecosystem, name, version, npm_runtime_caret=True, npm_runtime_peers=True) if runtime_peers
+                          else lookup(ecosystem, name, version, npm_runtime_caret=True) if runtime_caret
                           else lookup(ecosystem, name, version))
             _require(isinstance(record, NpmPackageEvidence), 'Invalid npm package evidence')
             packages[(name, version)] = record
@@ -105,6 +107,12 @@ def inspect_npm_registry_graph(manifest, lock, *, lookup=None, runtime_caret=Fal
         declarations = dict(graph.declarations)
         expected = {checked.entry: declarations[checked.entry.location] for checked in registry.entries}
         _require_matching_registry_edges(registry, packages, expected)
+        peers = dict(graph.peer_declarations)
+        for checked in registry.entries:
+            entry = checked.entry
+            actual = packages[(entry.package, entry.version)].peers
+            _require(isinstance(actual, tuple) and actual == peers.get(entry.location, ()),
+                     'Registry and locked peer declarations differ')
         return NpmRegistryGraph(graph, registry)
     except BindingRejected:
         raise

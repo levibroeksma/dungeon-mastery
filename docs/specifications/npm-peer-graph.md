@@ -1,6 +1,7 @@
 # Verify peer requirements in a supplied npm lock graph
 
-Status: implementation with local tests; owner review pending. Partial
+Status: local graph slice accepted through owner-merged PR #76
+(`f51e659da74c3aad9e033e438ef59e02a2df7e93`). Partial
 [#15](https://github.com/levibroeksma/dungeon-mastery/issues/15).
 Base: owner-merged #75, main790fcf7701b63b87c14cd209e5b1243d2ab93ae6.
 
@@ -18,6 +19,12 @@ install packages or execute code. It introduces no package change. Registry and
 archive peer correlation plus actual offline installation are separate required
 integration work; until then the full materializer and security reader still
 reject peers. A local graph result grants no admission or execution permission.
+
+For the subsequent explicit end-to-end profile, read the
+[peer integration specification](npm-peer-installation.md). Statements below
+about the full gate rejecting peers describe this parent slice's boundary;
+the local graph API itself still supplies no install permission. Defaults remain
+closed after that follow-up; only its fully verified explicit mode can proceed.
 
 ## Bounded profile
 

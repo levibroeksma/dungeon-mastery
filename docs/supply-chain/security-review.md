@@ -112,3 +112,10 @@ The scanner default remains exact-only. Repository-wide CLI/batch/CI preflights
 explicitly use the caret profile to inspect both toolchains. The fixed TS
 manifest bindings and its own materialization profile remain exact-only. A successful interval match
 or security report never replaces fresh graph/age/byte/source/execution proof.
+
+For a reviewed peer graph, select both `--npm-runtime-caret` and
+`--npm-runtime-peers`. The report records `stable-runtime-caret-peers-v1` and
+uses the same selected providers as the [peer materializer](../specifications/npm-peer-installation.md).
+Optional absence selects no package. All selected versions still require fresh
+advisory/age/hook review; root peers and unsupported modes reject. These flags
+apply only to npm pairs in a mixed repository; Cargo inspection is unchanged.

@@ -12,6 +12,7 @@ import tempfile
 from dependency_install import InstallRejected, install_locked
 from native_process import NativeProcessRejected, run_captured
 from security_review import ReviewRejected, require_clean_review
+from toolchain_inputs import verify_inputs
 
 MANIFEST_SHA256 = 'd2a8bd8356339465eeb38f5be77d7de0ae5948468169320c1c876657cb3a12e7'
 LOCK_SHA256 = '8b4f6d5ab334b06b20110736f28b17b403120730a9f4bb46505d68f9b0186d47'
@@ -40,11 +41,10 @@ def _read(path):
 
 def verify_toolchain():
     """Check only reviewed literal input bindings; this is not install approval."""
-    root = TOOLING / 'typescript'
-    for name, expected in (('package.json', MANIFEST_SHA256), ('package-lock.json', LOCK_SHA256)):
-        _require(hashlib.sha256(_read(root / name)).hexdigest() == expected,
-                 'Toolchain input differs from reviewed binding')
-    return root
+    try:
+        return verify_inputs(TOOLING / 'typescript', MANIFEST_SHA256, LOCK_SHA256)
+    except (OSError, ValueError):
+        raise CheckRejected('Toolchain input differs from reviewed binding') from None
 
 
 def _snapshot(root):
@@ -156,7 +156,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.project:
-            require_clean_review(TOOLING.parent)
+            require_clean_review(TOOLING.parent, npm_runtime_caret=True)
             report = check_typescript(args.project)
         else:
             report = {'toolchain_inputs': str(verify_toolchain())}

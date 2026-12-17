@@ -23,6 +23,15 @@ def project(base):
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_cli_reviews_all_toolchains_without_changing_ts_install_profile(self):
+        import native_typescript
+        with patch.object(sys, 'argv', ['native_typescript.py', '--project', '/synthetic-source']), \
+             patch('native_typescript.require_clean_review') as review, \
+             patch('native_typescript.check_typescript', return_value={}) as check:
+            self.assertEqual(native_typescript.main(), 0)
+            review.assert_called_once_with(native_typescript.TOOLING.parent, npm_runtime_caret=True)
+            check.assert_called_once_with(Path('/synthetic-source'))
+
     def test_bad_sources_stop_before_gate_or_native_execution(self):
         for case in ('no-test', 'config', 'package', 'link', 'non-ts', 'invalid-utf8', 'missing-node'):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as temp:
@@ -75,6 +84,7 @@ class BoundaryTests(unittest.TestCase):
                  patch('native_typescript.run_captured', return_value='v24.22.3') as process:
                 with self.assertRaises(CheckRejected): check_typescript(root)
                 gate.assert_called_once(); process.assert_called_once()
+                self.assertNotIn('npm_runtime_caret', gate.call_args.kwargs)
                 self.assertEqual(process.call_args.args[0][-1], '--version')
 
 
@@ -128,7 +138,7 @@ def load_tests(loader, tests, pattern):
 if __name__ == '__main__':
     from security_review import ReviewRejected, require_clean_review
     try:
-        require_clean_review(Path(__file__).resolve().parents[2])
+        require_clean_review(Path(__file__).resolve().parents[2], npm_runtime_caret=True)
     except ReviewRejected as error:
         print('BLOCKED: ' + str(error)); raise SystemExit(1)
     raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(

@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           cd repository
-          python3 tooling/security_review.py --project .
+          python3 tooling/security_review.py --project . --npm-runtime-caret
       - name: Test metadata core without downloading packages
         shell: bash
         run: |
@@ -109,3 +109,10 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/tests/test_dependency_npm_caret.py
+      - name: Prove repeatable fresh-gated Vue compiler materialization without package execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 -m unittest discover -s tooling/tests -p 'test_vue_toolchain.py' -v
+          python3 tooling/tests/test_vue_toolchain.py

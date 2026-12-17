@@ -13,7 +13,7 @@ you. This prevents a staged secret or lock change hiding behind an unstaged edit
 Nonignored untracked candidates are also scanned. Run:
 
 ```sh
-python3 tooling/security_review.py --project .
+python3 tooling/security_review.py --project . --npm-runtime-caret
 ```
 
 The command needs existing Python and Git. It reads candidate bytes and metadata
@@ -108,5 +108,7 @@ For a separately reviewed installed-runtime stable-caret graph, use
 `python3 tooling/security_review.py --project . --npm-runtime-caret` before the
 matching materialization profile. Both reports record the profile. Root pins
 remain exact; all other unsupported modes and security blockers still apply.
-The default and the fixed TS CLI remain exact-only. A successful interval match
+The scanner default remains exact-only. Repository-wide CLI/batch/CI preflights
+explicitly use the caret profile to inspect both toolchains. The fixed TS
+manifest bindings and its own materialization profile remain exact-only. A successful interval match
 or security report never replaces fresh graph/age/byte/source/execution proof.

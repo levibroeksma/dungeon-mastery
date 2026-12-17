@@ -62,7 +62,7 @@ profile, limits and evidence requirements.
 Direct `npm install`, `npm ci`, `cargo fetch`, `cargo build` or framework generators
 outside this gate are not an approved installation path. Shell access cannot be
 technically revoked by repository scripts. The structural bootstrap check admits only the hash-bound tool-only TypeScript
-manifest pair; it rejects other persistent npm/Cargo setup. The
+and Vue manifest pairs; it rejects other persistent npm/Cargo setup. The
 [native TypeScript route](../contributing/native-typescript-checks.md) explicitly
 uses this same fresh gate before compiler loading. Structural checks or a
 materialization report never grant general package execution approval. Further
@@ -76,3 +76,8 @@ optional/peer/workspace/platform modes. Use the same explicit profile in the
 raw declarations must agree; all age/source/graph/byte/offline safeguards remain.
 The default is exact-only; Cargo rejects the npm-only flag. No real candidate or
 package-code execution is approved by enabling this syntax profile.
+
+For the fixed dependency-only Vue compiler graph, use the
+[Vue toolchain entry point](../contributing/vue-compiler-toolchain.md). It repeats
+whole-repository preflight and this full gate with reviewed literal bindings.
+It grants no compiler loading/execution permission.

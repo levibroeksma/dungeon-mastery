@@ -7,8 +7,10 @@ branch decision; it does not change release grouping or activate infrastructure.
 ## Before work and every mutation
 
 Read the selected task, current specification and approved scope notes. Check
-existing issues/PRs to avoid duplicate work. Independent work starts from the persistent base. Under the owner's later
-stacked-PR decision, dependent work may start from its real prerequisite branch;
+existing issues/PRs to avoid duplicate work. For the owner's continuous Epic 1
+chain, follow [the execution loop](#continue-the-foundation-chain). Outside that
+chain, independent work starts from the persistent base and dependent work may
+start from its real prerequisite branch;
 parent human merge and verified retarget/freshness are required before child
 merge readiness.
 Preserve other work and do not switch a shared GitHub account.
@@ -24,10 +26,11 @@ never fall back to another identity or bypass a hook.
 
 - Use a short-lived `<type>/<task-id>-<purpose>` branch (`docs`, `chore`, `fix`
   or `test` as appropriate); for example `docs/e01-m01-06-github-policy`.
-- Start from current `main` during this foundation stage. Normal work targets
+- Start root PRs from current `main` during this foundation stage. Normal work targets
   `develop` only after it is introduced and its protection is verified; accepted
   release PRs target `main`. Do not create develop merely to open the next PR.
-- Independent PRs share the appropriate persistent base. Dependent child PRs may
+- Outside the continuous foundation chain, independent PRs share the appropriate
+  persistent base. Dependent child PRs may
   target their real prerequisite work branch under the owner's later decision;
   use the dependent lifecycle below. This supersedes the earlier blanket ban
   on work-branch bases and waiting before dependent implementation.
@@ -44,6 +47,38 @@ never fall back to another identity or bypass a hook.
   and authenticated actions remain exact. If rewriting the owned work head is necessary,
   verify its remote SHA and use an explicit force-with-lease. Never force-push
   main/develop or overwrite another contributor's changes.
+
+## Continue the foundation chain
+
+The owner requests continuous, small Epic 1 PRs. During an active execution:
+
+1. After the full actual CI passes on a PR's verified current head, start the next
+   permitted bounded task. Do not stop implementation solely to await its merge.
+2. Create an isolated child branch/worktree from that immediate predecessor's recorded
+   head. Target its concrete work branch while it remains open. Record the
+   predecessor PR/head, persistent root and every actual task dependency.
+   Branch ordering does not replace dependency evidence.
+3. Open a small draft PR once its specification and initial work are reviewable.
+   Keep the diff specific to that task. Once its full current-head CI is green,
+   repeat this loop for the next permitted task. Coordinate publication and keep
+   parallel writers isolated under the root work-preservation rules.
+4. If the predecessor was already human-merged before child publication, refresh
+   against its actual merged base and target that verified base. Do not recreate
+   a deleted work branch or claim that automatic PR retargeting occurred.
+5. Keep every child draft until its dependencies are human-merged and the
+   [dependent lifecycle](#dependent-pr-lifecycle) proves actual retargeting,
+   child-only diff, live-target freshness and new CI. The owner merges top-down;
+   agents never merge children into temporary parent branches or enable auto-merge.
+6. Stop the affected operation for missing identity, package/security proof,
+   authorization or required owner decisions. Continue independent authorized
+   work where possible. Scope remains Epic 1 foundation, without product features,
+   new costs/infrastructure or deployments. Notify only for a newly ready PR or
+   a concrete owner action; do not repeat an unchanged request.
+
+This owner-requested linear publication chain narrows the ordinary independent
+base choice for this execution. The safeguards and actual dependencies retain
+precedence. No webhook service, scheduler or persistent integration branch is
+introduced by this procedure.
 
 ## Dependent PR lifecycle
 

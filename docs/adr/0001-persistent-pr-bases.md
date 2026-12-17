@@ -19,10 +19,23 @@ already closes a PR when it is merged; branches are deleted rather than closed.
 The owner subsequently authorized dependent implementation and child PRs based
 on the real prerequisite work branch. This supersedes this ADR's earlier blanket
 no-temporary-base and wait-for-prerequisite-merge implementation rules. Independent
-work still targets the persistent integration branch; agents still never merge.
+work outside the continuous foundation chain below still targets the persistent
+integration branch; agents still never merge.
 Children stay draft until their parent is human-merged and the resulting child
 base/diff/checks are verified. Parents are human-merged top-down toward main or
 the approved develop; never merge a child into its work-parent branch.
+
+### Owner refinement — continuous foundation chain (2026-12-17)
+
+After a PR's full current-head CI is green, continue the next permitted bounded
+Epic 1 task without waiting solely for the owner's merge. Each PR in this active
+chain targets its concrete immediate predecessor while that predecessor is open.
+Keep child PRs draft until human dependency merges and verified retarget/diff/
+freshness/CI establish readiness. The owner still merges top-down. If a parent
+merged before child publication, use the actual verified merged base instead.
+The [execution loop](../contributing/github-workflow.md#continue-the-foundation-chain)
+is the canonical procedure; all identity, scope, package and security gates stay
+mandatory. This refines execution order, not merge authority or release grouping.
 
 GitHub's [documented branch-deletion retarget behavior](https://github.com/github/docs/blob/main/data/reusables/pull_requests/retargeted-on-branch-deletion.md)
 applies when a head branch is deleted **after its PR is merged**: open PRs in the
@@ -60,7 +73,8 @@ source IDs are not allocated until main CI. See the [dependent lifecycle](../con
 
 - `main` and the future `develop` are persistent integration branches. Do not
   create `develop` or change the default branch solely to repair this incident.
-- Independent PRs target persistent integration branches. Dependent child PRs may
+- Outside the continuous foundation chain, independent PRs target persistent
+  integration branches. Dependent child PRs may
   target their real prerequisite work branch under the latest owner decision.
   Record parent/revision/root and child-only scope; keep children draft until
   parent human merge plus retarget/freshness/check verification. Concurrent

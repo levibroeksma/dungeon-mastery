@@ -6,7 +6,7 @@ Status: implementation for owner review, partial #15. Original parent #73
 Both merges were verified live. The work was preserved on its isolated branch,
 then locally merged with current main using verified project authorship. Resolve
 archive parsing with the shared strict JSON reader and the new requirement
-profile together. Root PR target is now main; no PR existed before retargeting.
+profile together. No temporary-base PR was created; the root PR targets main after these merges.
 The prior #72 owner configuration request is unchanged and not reissued here.
 
 ## Goal and profile

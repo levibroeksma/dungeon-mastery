@@ -56,7 +56,7 @@ pre-install dependency gate. No skill installation is authorized by this design.
 | Milestone/release candidate preparation | [Release procedure](releases.md) for the proposed complete-content gates; [ADR 0001](../adr/0001-persistent-pr-bases.md) remains authoritative for branch lifecycle |
 | Collision-prone IDs | [CI specification](../specifications/ci-identifiers.md) and [ADR register](../adr/README.md) |
 | Specification, TDD, debugging, review | [Development workflow](development-workflow.md); external skills are optional references |
-| Package changes | [Dependency policy](../supply-chain/dependency-policy.md) and actual full-gate evidence, never assumed from a policy document |
+| Package changes | [Dependency policy](../supply-chain/dependency-policy.md), [security review](../supply-chain/security-review.md) and actual full-gate evidence, never assumed from a policy document |
 | Document shape | Relevant [core template](../templates/README.md) only |
 
 Read enough surrounding code/contracts to understand effects; focused context
@@ -71,7 +71,10 @@ results. `python3 tooling/verify-identity.py` is mandatory before every mutation
 `sh tooling/verify-bootstrap.sh` checks historical bootstrap layout/ignores and
 the narrow hash-bound tool-only TypeScript setup, not application correctness. The
 [native TypeScript route](native-typescript-checks.md) repeats the full gate
-before actual compiler execution. `python3 -m unittest discover -s tooling/tests -v`
+before actual compiler execution. When reviewing package changes or publishable
+files, use `python3 tooling/security_review.py --project .` after deliberately
+staging tracked changes; read its linked procedure for blockers and coverage.
+A clean metadata report is not installation permission. `python3 -m unittest discover -s tooling/tests -v`
 runs existing dependency-free tooling regressions. Use narrower relevant suites
 when appropriate. `python3 tooling/identifiers.py --ref HEAD --mode check --base origin/main`
 validates committed HEAD against fetched current main; it ignores uncommitted

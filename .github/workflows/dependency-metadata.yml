@@ -2,6 +2,9 @@ name: Dependency gate tests
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -21,6 +24,20 @@ jobs:
           cd repository
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet origin "$REVISION"
           git checkout --quiet --detach "$REVISION"
+      - name: Test security boundaries without live sources or package execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 -m unittest discover -s tooling/tests -p 'test_dependency_advisories.py' -v
+          python3 -m unittest discover -s tooling/tests -p 'test_security_review.py' -v
+          python3 -m unittest discover -s tooling/tests -p 'test_npm_execution_review.py' -v
+      - name: Review publishable files and all exact locked packages before execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/security_review.py --project .
       - name: Test metadata core without downloading packages
         shell: bash
         run: |
@@ -79,8 +96,7 @@ jobs:
           python3 -m unittest discover -s tooling/tests -p 'test_native_typescript.py' -v
       - name: Exercise fresh-gated TypeScript format typing lint and native tests
         shell: bash
-        env:
-          GH_TOKEN: ''
+        # GH_TOKEN authenticates metadata only; compiler/test subprocesses use a clean env.
         run: |
           set -euo pipefail
           cd repository

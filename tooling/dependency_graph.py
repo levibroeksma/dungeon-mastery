@@ -1,9 +1,9 @@
 """Check declared lock edges only; never resolution or install approval."""
 from dataclasses import dataclass
-import json
 import tomllib
 
 from dependency_locks import LockInventory, LockRejected, read_cargo_lock, read_npm_lock
+from dependency_json import loads as read_json
 from dependency_metadata import MetadataRejected, validate_exact_candidate
 from dependency_npm_requirements import RequirementRejected, matches_stable_requirement
 
@@ -181,7 +181,7 @@ def inspect_npm_edges(manifest, lock, *, runtime_caret=False):
         _require(type(runtime_caret) is bool, 'Explicit npm requirement profile required')
         inventory = read_npm_lock(manifest, lock)
         # The shared reader has already checked byte bounds, JSON keys and source syntax.
-        m, data = json.loads(manifest), json.loads(lock)
+        m, data = read_json(manifest), read_json(lock)
         read_npm_exact_pins(m)
         root = ('', m.get('name'), m.get('version'))
         validate_exact_candidate(root[1], root[2])

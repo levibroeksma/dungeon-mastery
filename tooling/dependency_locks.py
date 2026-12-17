@@ -2,10 +2,10 @@
 import base64
 from dataclasses import dataclass
 import hashlib
-import json
 import re
 import tomllib
 
+from dependency_json import loads as read_json
 from dependency_metadata import MetadataRejected, validate_exact_candidate
 
 MAX_INPUT_BYTES = 2 * 1024 * 1024
@@ -54,21 +54,8 @@ def _object(value):
     return value
 
 
-def _unique(pairs):
-    result = {}
-    for key, value in pairs:
-        _require(key not in result, 'Duplicate JSON key')
-        result[key] = value
-    return result
-
-
-def _constant(value):
-    raise LockRejected('Non-finite JSON constant')
-
-
 def _json(value):
-    return _object(json.loads(_bytes(value).decode('utf-8'), object_pairs_hook=_unique,
-                              parse_constant=_constant))
+    return _object(read_json(_bytes(value)))
 
 
 def _snapshot(ecosystem, manifest, lock, records):

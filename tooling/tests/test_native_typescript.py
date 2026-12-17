@@ -126,5 +126,10 @@ def load_tests(loader, tests, pattern):
 
 
 if __name__ == '__main__':
+    from security_review import ReviewRejected, require_clean_review
+    try:
+        require_clean_review(Path(__file__).resolve().parents[2])
+    except ReviewRejected as error:
+        print('BLOCKED: ' + str(error)); raise SystemExit(1)
     raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(NativeTests)).wasSuccessful())

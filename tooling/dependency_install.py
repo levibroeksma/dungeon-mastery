@@ -19,6 +19,7 @@ import tomllib
 from urllib.error import URLError
 from urllib.request import Request, build_opener
 
+from dependency_json import loads as read_json
 from dependency_artifacts import MAX_ARTIFACT_BYTES, match_artifact_bytes
 from native_process import NativeProcessRejected, run_captured
 from dependency_binding import inspect_npm_registry_graph, inspect_cargo_registry_graph
@@ -116,7 +117,7 @@ def _unpack(body, prefix):
 
 def _archive_manifest(ecosystem, entry, files, pins, *, npm_runtime_caret=False):
     if ecosystem == 'npm':
-        manifest = json.loads(files['package.json'])
+        manifest = read_json(files['package.json'])
         actual = set(read_npm_requirements(manifest, include_dev=False, runtime_caret=npm_runtime_caret).items())
         _require(not any(k in manifest for k in ('os', 'cpu', 'libc')),
                  'Platform-dependent npm archive unsupported')
@@ -257,7 +258,7 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
         _require(hashlib.sha256(manifest).hexdigest() == manifest_sha256
                  and hashlib.sha256(lock).hexdigest() == lock_sha256, 'Manifest/lock differs from expected evidence')
         if ecosystem == 'npm':
-            root = json.loads(manifest)
+            root = read_json(manifest)
             _require(isinstance(root, dict) and root.keys() <= {'name', 'version', 'dependencies', 'devDependencies'},
                      'Unsupported npm root installation mode')
             inspect = inspect_npm_registry_graph

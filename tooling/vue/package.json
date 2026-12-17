@@ -1,0 +1,8 @@
+{
+  "devDependencies": {
+    "@vue/compiler-sfc": "3.5.47",
+    "typescript": "6.0.3"
+  },
+  "name": "dungeon-mastery-vue-compiler-qualification",
+  "version": "0.0.0"
+}

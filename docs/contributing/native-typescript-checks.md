@@ -11,6 +11,8 @@ drift, known secret shapes, active advisories and unreviewed install capabilitie
 The TS CLI and explicit fixture batch run that same fresh preflight before any
 compiler installation/loading. Existing GH_TOKEN authenticates metadata only;
 package/compiler subprocesses receive their existing clean environment.
+The repository-wide preflight explicitly supports the Vue toolchain's runtime
+carets; this compiler's own bindings and install profile remain exact-only.
 
 With preinstalled physical Linux Node >=20 and npm:
 

@@ -1,7 +1,7 @@
 # Tooling
 
 - `sh tooling/verify-bootstrap.sh`: offline E01-M01-01 import acceptance. Checks
-  layout, ignore rules and the sole hash-bound tool-only TypeScript manifest pair.
+  layout, ignore rules and the two hash-bound tool-only TypeScript and Vue manifest pairs.
   Application manifests and persistent dependencies remain blocked. Adapted
   from the supplied pre-commit check for this already initialized repository.
 - `python3 tooling/verify-identity.py`: live read-only identity/access gate before
@@ -35,8 +35,13 @@ proof before offline materialization and execution. Missing proof/tools block;
 no global compiler or cache bypass. Vue/SFC/application setup remains open.
 
 For publishable files and exact locked package security metadata, use
-`python3 tooling/security_review.py --project .` after reviewing/staging intended
+`python3 tooling/security_review.py --project . --npm-runtime-caret` after reviewing/staging intended
 tracked changes. The [procedure](../docs/supply-chain/security-review.md) defines
 known-shape coverage, index binding, advisory/hook blockers and exception limits.
 The TS CLI/explicit fixture batch and CI use this fresh preflight. CI also runs
 weekly; no scanner dependency or separate reporting service is installed.
+
+For the fixed dependency-only Vue compiler graph, use the
+[Vue materialization route](../docs/contributing/vue-compiler-toolchain.md).
+It performs fresh whole-repository security review and the full install gate.
+It does not load package code or replace the remaining Vue/SFC quality checks.

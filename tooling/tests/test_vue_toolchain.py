@@ -69,7 +69,7 @@ class BoundaryTests(unittest.TestCase):
                 output = Path('/synthetic-' + name)
                 report = vue_toolchain.materialize(output)
                 self.assertEqual(report['installation']['mode'], 'offline-no-package-execution')
-                review.assert_called_with(vue_toolchain.ROOT.parent.parent, npm_runtime_caret=True)
+                review.assert_called_with(vue_toolchain.ROOT.parent.parent, npm_runtime_caret=True, npm_runtime_peers=True)
                 install.assert_called_with('npm', vue_toolchain.ROOT, output,
                     manifest_sha256=vue_toolchain.MANIFEST_SHA256,
                     lock_sha256=vue_toolchain.LOCK_SHA256, npm_runtime_caret=True)

@@ -42,6 +42,13 @@ their canonical source and apply to every affected unit, rather than being
 postponed to a final cleanup task. Reuse existing issues/subscopes before opening
 new ones; track unrelated findings separately only after deduplication.
 
+The default delivery boundary is one approved task and one PR with its complete
+working result and evidence. Keep implementation phases, TDD cycles and parallel
+agent assignments inside that PR. Split delivery only for a required preceding
+owner decision or a result that is useful and verifiable independently. Explain
+that reason and the remaining task criteria in each resulting PR. File size,
+layer boundaries or agent count alone do not justify another owner review.
+
 ## Minimum task record
 
 Use the existing [foundation issue template](../../.github/ISSUE_TEMPLATE/foundation-task.md)

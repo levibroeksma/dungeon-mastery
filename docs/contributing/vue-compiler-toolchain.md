@@ -55,3 +55,8 @@ remain exact, with their original literal bindings.
 A later scoped PR must demonstrate the actual Vue/SFC checking routine, including
 negative typing/tests and fresh package/source/execution evidence. Materialized
 compiler bytes do not establish template typing or full #15 acceptance.
+
+The current repository also has the separate
+[39-package official Vue checking route](native-vue-checks.md). This document
+retains the bounded 18-package dependency-only prerequisite; its historical
+two-pair observations do not describe the complete current bootstrap inventory.

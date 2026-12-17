@@ -3,7 +3,7 @@
 Use this supported portion of [#15](https://github.com/levibroeksma/dungeon-mastery/issues/15)
 for reviewed first-party `.ts` files. Read the
 [profile specification](../specifications/e01-m03-01-typescript-checks.md) for
-compiler evidence and limits. Vue/SFC and application setup remain open.
+compiler evidence and limits. Use the separate [Vue SFC routine](native-vue-checks.md) for official Vue checking; application setup remains outside this route.
 
 First review/stage intended tracked repository changes. The
 [security preflight](../supply-chain/security-review.md) rejects index/working-tree
@@ -62,4 +62,4 @@ The first command needs no compiler install. The second repeatedly runs the
 real fresh-gated route: two unchanged positive fixtures, formatting/type/lint/
 assertion/suppression/runtime failures and unchanged-original checks. The same
 commands run in CI. A Python-only pass is insufficient. Full #15 remains open
-until the remaining scoped Rust/Vue/application criteria have evidence.
+until all scoped acceptance criteria have actual evidence and owner acceptance.

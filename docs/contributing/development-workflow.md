@@ -10,6 +10,9 @@ for this proposal. No external skill/tool installation is required.
 
 For splitting approved criteria into bounded tasks and dependent PRs, use the
 [task-decomposition procedure](task-breakdown.md) and its technical example.
+Default to one task and one PR with its complete working outcome and evidence.
+Internal implementation or agent boundaries do not require separate PRs. Use the
+linked procedure for the limited reasons to split delivery.
 This guide remains the primary implementation/debug/review workflow.
 
 ## 1. Establish the task and specification

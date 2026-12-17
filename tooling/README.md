@@ -1,7 +1,7 @@
 # Tooling
 
 - `sh tooling/verify-bootstrap.sh`: offline E01-M01-01 import acceptance. Checks
-  layout, ignore rules and the two hash-bound tool-only TypeScript and Vue manifest pairs.
+  layout, ignore rules and the three hash-bound tool-only TypeScript and Vue manifest pairs.
   Application manifests and persistent dependencies remain blocked. Adapted
   from the supplied pre-commit check for this already initialized repository.
 - `python3 tooling/verify-identity.py`: live read-only identity/access gate before
@@ -32,10 +32,10 @@ For reviewed standalone TypeScript, use the
 [native TypeScript check route](../docs/contributing/native-typescript-checks.md).
 `python3 tooling/native_typescript.py --project PATH` repeats fresh compiler
 proof before offline materialization and execution. Missing proof/tools block;
-no global compiler or cache bypass. Vue/SFC/application setup remains open.
+no global compiler or cache bypass. For Vue SFC checks, use the route below. Application setup remains outside this task.
 
 For publishable files and exact locked package security metadata, use
-`python3 tooling/security_review.py --project . --npm-runtime-caret` after reviewing/staging intended
+`python3 tooling/security_review.py --project . --npm-runtime-caret --npm-runtime-peers` after reviewing/staging intended
 tracked changes. The [procedure](../docs/supply-chain/security-review.md) defines
 known-shape coverage, index binding, advisory/hook blockers and exception limits.
 The TS CLI/explicit fixture batch and CI use this fresh preflight. CI also runs
@@ -45,3 +45,10 @@ For the fixed dependency-only Vue compiler graph, use the
 [Vue materialization route](../docs/contributing/vue-compiler-toolchain.md).
 It performs fresh whole-repository security review and the full install gate.
 It does not load package code or replace the remaining Vue/SFC quality checks.
+
+For reviewed Vue SFCs, use the [official Vue check route](../docs/contributing/native-vue-checks.md):
+`python3 tooling/native_vue.py --project PATH`. It combines formatting, AST lint,
+strict official Vue script/template/props/events checking and separate native
+pure-logic tests. Every public call repeats the fixed graph's full fresh gate.
+The bounded disabled-hook decision expires on 2026-12-24T13:33:20Z; there is no
+automatic renewal or saved-report bypass. No application is scaffolded or run.

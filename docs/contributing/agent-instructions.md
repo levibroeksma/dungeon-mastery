@@ -72,7 +72,7 @@ results. `python3 tooling/verify-identity.py` is mandatory before every mutation
 the narrow hash-bound tool-only TypeScript/Vue setup, not application correctness. The
 [native TypeScript route](native-typescript-checks.md) repeats the full gate
 before actual compiler execution. When reviewing package changes or publishable
-files, use `python3 tooling/security_review.py --project . --npm-runtime-caret` after deliberately
+files, use `python3 tooling/security_review.py --project . --npm-runtime-caret --npm-runtime-peers` after deliberately
 staging tracked changes; read its linked procedure for blockers and coverage.
 A clean metadata report is not installation permission. `python3 -m unittest discover -s tooling/tests -v`
 runs existing dependency-free tooling regressions. Use narrower relevant suites

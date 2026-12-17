@@ -33,3 +33,10 @@ For reviewed standalone TypeScript, use the
 `python3 tooling/native_typescript.py --project PATH` repeats fresh compiler
 proof before offline materialization and execution. Missing proof/tools block;
 no global compiler or cache bypass. Vue/SFC/application setup remains open.
+
+For publishable files and exact locked package security metadata, use
+`python3 tooling/security_review.py --project .` after reviewing/staging intended
+tracked changes. The [procedure](../docs/supply-chain/security-review.md) defines
+known-shape coverage, index binding, advisory/hook blockers and exception limits.
+The TS CLI/explicit fixture batch and CI use this fresh preflight. CI also runs
+weekly; no scanner dependency or separate reporting service is installed.

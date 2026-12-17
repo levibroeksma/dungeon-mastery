@@ -13,8 +13,9 @@ class NativeProcessRejected(ValueError):
                           'unavailable': 'Native process unavailable or rejected'}[reason])
 
 
-def run_captured(command, *, cwd, env, timeout=120, max_output_bytes=2 * 1024 * 1024):
-    """Return stripped strict UTF-8 output from a successful fixed command.
+def run_captured(command, *, cwd, env, timeout=120, max_output_bytes=2 * 1024 * 1024,
+                 strip_output=True):
+    """Return strict UTF-8 output (stripped by default) from a successful fixed command.
 
     Output goes to a temporary file to limit memory use. The size cap is checked
     after process exit: it is not a disk quota, process sandbox or containment of
@@ -32,6 +33,7 @@ def run_captured(command, *, cwd, env, timeout=120, max_output_bytes=2 * 1024 * 
             body = output.read(max_output_bytes + 1)
             if len(body) > max_output_bytes:
                 raise NativeProcessRejected('output')
-            return body.decode('utf-8', errors='strict').strip()
+            text = body.decode('utf-8', errors='strict')
+            return text.strip() if strip_output else text
     except (OSError, UnicodeError, subprocess.SubprocessError):
         raise NativeProcessRejected('unavailable') from None

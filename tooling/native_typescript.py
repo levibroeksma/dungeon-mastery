@@ -11,6 +11,7 @@ import tempfile
 
 from dependency_install import InstallRejected, install_locked
 from native_process import NativeProcessRejected, run_captured
+from security_review import ReviewRejected, require_clean_review
 
 MANIFEST_SHA256 = 'd2a8bd8356339465eeb38f5be77d7de0ae5948468169320c1c876657cb3a12e7'
 LOCK_SHA256 = '8b4f6d5ab334b06b20110736f28b17b403120730a9f4bb46505d68f9b0186d47'
@@ -154,8 +155,12 @@ def main():
     mode.add_argument('--verify-toolchain', action='store_true')
     args = parser.parse_args()
     try:
-        report = check_typescript(args.project) if args.project else {'toolchain_inputs': str(verify_toolchain())}
-    except CheckRejected as error:
+        if args.project:
+            require_clean_review(TOOLING.parent)
+            report = check_typescript(args.project)
+        else:
+            report = {'toolchain_inputs': str(verify_toolchain())}
+    except (CheckRejected, ReviewRejected) as error:
         print('BLOCKED: ' + str(error)); return 1
     print(json.dumps(report, sort_keys=True)); return 0
 

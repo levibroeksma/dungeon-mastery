@@ -5,6 +5,13 @@ for reviewed first-party `.ts` files. Read the
 [profile specification](../specifications/e01-m03-01-typescript-checks.md) for
 compiler evidence and limits. Vue/SFC and application setup remain open.
 
+First review/stage intended tracked repository changes. The
+[security preflight](../supply-chain/security-review.md) rejects index/working-tree
+drift, known secret shapes, active advisories and unreviewed install capabilities.
+The TS CLI and explicit fixture batch run that same fresh preflight before any
+compiler installation/loading. Existing GH_TOKEN authenticates metadata only;
+package/compiler subprocesses receive their existing clean environment.
+
 With preinstalled physical Linux Node >=20 and npm:
 
 ```sh

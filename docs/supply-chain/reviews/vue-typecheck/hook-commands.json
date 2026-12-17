@@ -1,0 +1,19 @@
+{
+  "encoding": "SHA256 of UTF-8 bytes of decoded JSON script string; no trimming or added newline",
+  "records": [
+    {
+      "name": "csstype",
+      "hook": "prepublish",
+      "command": "npm install --no-save --prefix __tests__ && npm install --no-save --prefix __tests__/__fixtures__",
+      "command_sha256": "c32e050b1a0fb2efe26c8a60c409c77e020d1c5b59ad4875331b83d9fccb6f0b",
+      "source": "https://github.com/frenic/csstype/blob/594e26b6207be911d960020584cc0bbc28e2e464/package.json"
+    },
+    {
+      "name": "vscode-uri",
+      "hook": "prepublish",
+      "command": "npm run pack-production",
+      "command_sha256": "3b21d7418ecb202247acdb1480fdaba36c17f86911ca08dd70da4e7599d72ad3",
+      "source": "https://github.com/microsoft/vscode-uri/blob/53e4ca6263f2e4ddc35f5360c62bc1b1d30f27dd/package.json"
+    }
+  ]
+}

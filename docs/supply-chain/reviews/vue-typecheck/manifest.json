@@ -1,0 +1,9 @@
+{
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vue": "3.5.47",
+    "vue-tsc": "3.4.1"
+  },
+  "name": "dungeon-mastery-vue-typecheck-qualification",
+  "version": "0.0.0"
+}

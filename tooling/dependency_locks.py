@@ -109,13 +109,18 @@ class DeclaredArtifact:
     integrity: str
 
 
+def validate_npm_name(package):
+    """Canonical supported npm spelling, including absent optional peer names."""
+    _require(isinstance(package, str) and len(package) <= 214
+             and re.fullmatch(_NPM_NAME, package), 'Unsupported npm package name')
+
+
 def validate_declared_artifact(ecosystem, package, version, source, integrity):
     """Canonical declaration syntax only; no artifact content verification."""
     try:
         validate_exact_candidate(package, version)
         if ecosystem == 'npm':
-            _require(len(package) <= 214 and re.fullmatch(_NPM_NAME, package),
-                     'Unsupported npm artifact name')
+            validate_npm_name(package)
             expected = f'https://registry.npmjs.org/{package}/-/{package.split("/")[-1]}-{version}.tgz'
             _require(source == expected, 'Unsupported npm artifact source')
             digest = _sri(integrity)

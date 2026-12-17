@@ -81,3 +81,8 @@ For the fixed dependency-only Vue compiler graph, use the
 [Vue toolchain entry point](../contributing/vue-compiler-toolchain.md). It repeats
 whole-repository preflight and this full gate with reviewed literal bindings.
 It grants no compiler loading/execution permission.
+
+The [local peer-graph specification](../specifications/npm-peer-graph.md) adds
+metadata-only checks for supplied providers. The registry/archive materializer
+and security reader still reject peers; neither CLI exposes that local opt-in.
+A locally valid peer graph is not permission to install or reuse old evidence.

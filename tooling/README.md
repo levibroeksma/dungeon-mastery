@@ -52,3 +52,9 @@ strict official Vue script/template/props/events checking and separate native
 pure-logic tests. Every public call repeats the fixed graph's full fresh gate.
 The bounded disabled-hook decision expires on 2026-12-24T13:33:20Z; there is no
 automatic renewal or saved-report bypass. No application is scaffolded or run.
+
+For basic import/crate boundaries and nonblocking duplication/size signals, use
+`python3 tooling/architecture.py --project .`. Read the
+[architecture routine](../docs/contributing/architecture-checks.md) for supported
+resolution, co-located classification/roles and explicit coverage limits.
+No initialized application source is reported as not applicable, not validated.

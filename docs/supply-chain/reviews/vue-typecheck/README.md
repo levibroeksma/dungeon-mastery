@@ -1,6 +1,14 @@
 # Proposed exception: disabled Vue toolchain publication hooks
 
-Status: **proposed; owner approval pending**. No exception is implemented.
+Decision status: **approved by the owner in PR #79**. Approved head
+`012c7167190778f115d9dee6fbddd0fb4d9c213c`; `levibroeksma` merged it at
+2026-12-17T16:14:51Z as `216d2b4bd5f8548876157042e59542765bef73c5`.
+The PR explicitly defined owner merge as approval of this exact scope and expiry;
+no declining or proposal-only comments/reviews were present on verification.
+The proposal below is retained as decision history. Implementation and the
+separate compiler execution role are specified in
+[the native Vue task](../../../specifications/native-vue-checks.md).
+A merged decision or historical metadata report is never installation proof.
 Owner: `levibroeksma`. Related #15; follows owner-merged PRs #77 and #78.
 Base: main `78fdbcf2140ef12c10e672c7d05ed2fd4aad3aa1`.
 

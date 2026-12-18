@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from contextlib import ExitStack
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -23,13 +24,105 @@ def project(base):
 
 
 class BoundaryTests(unittest.TestCase):
+    def run_bounded(self, *, expire_after=None, fail_stage=None, mutate=None):
+        from native_typescript import InvocationRejected
+        from native_process import NativeProcessRejected
+        with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
+            base = Path(temp); root = project(base)
+            node = base / 'node'; node.write_bytes(b'synthetic physical node')
+            events = []; commands = []; captured = {}
+            rejected = InvocationRejected('Synthetic expired approval')
+
+            def boundary():
+                previous = next((event for event in reversed(events) if event != 'boundary'), 'start')
+                events.append('boundary')
+                if previous == expire_after:
+                    raise rejected
+
+            def install(_manager, _toolchain, destination, **_kwargs):
+                events.append('install')
+                compiler = destination / 'node_modules/typescript/lib'
+                compiler.mkdir(parents=True)
+                (compiler / 'typescript.js').write_bytes(b'synthetic compiler')
+                return {}
+
+            def process(command, **kwargs):
+                stage = ('node' if command[-1] == '--version' else
+                         'test' if '--test' in command else command[-2])
+                commands.append(stage); events.append(stage)
+                if stage != 'node':
+                    captured.update(driver=Path(command[2]) if stage != 'test' else captured['driver'])
+                if mutate:
+                    mutate(stage, command, root, node, captured)
+                if stage == fail_stage:
+                    raise NativeProcessRejected('exit')
+                return 'v24.22.3' if stage == 'node' else ''
+
+            stack.enter_context(patch('native_typescript._node', return_value=node))
+            stack.enter_context(patch('native_typescript.verify_toolchain', return_value=base))
+            stack.enter_context(patch('native_typescript.install_locked', side_effect=install))
+            stack.enter_context(patch('native_typescript.run_captured', side_effect=process))
+            try:
+                result = check_typescript(root, _boundary=boundary)
+            except CheckRejected as error:
+                result = error
+            return result, rejected, commands, events
+
+    def test_approval_expiry_stops_each_delegated_stage_including_failure(self):
+        for stage, failed in (('start', None), ('node', None), ('install', None),
+                              ('format', None), ('emit', None),
+                              ('format', 'format'), ('test', 'test')):
+            with self.subTest(stage=stage, failed=failed):
+                result, rejected, commands, events = self.run_bounded(
+                    expire_after=stage, fail_stage=failed)
+                self.assertIs(result, rejected)
+                if stage == 'start': self.assertEqual(commands, [])
+                elif stage == 'install': self.assertEqual(commands, ['node'])
+                else: self.assertEqual(commands[-1], stage)
+                self.assertEqual(events[-1], 'boundary')
+                if stage == 'format': self.assertNotIn('typecheck', commands)
+                if stage == 'emit': self.assertNotIn('test', commands)
+                if stage == 'node': self.assertNotIn('install', events)
+
+    def test_ordinary_native_failure_remains_stage_specific_after_boundary_check(self):
+        from native_typescript import InvocationRejected
+        result, _, commands, events = self.run_bounded(fail_stage='format')
+        self.assertIsInstance(result, CheckRejected)
+        self.assertNotIsInstance(result, InvocationRejected)
+        self.assertEqual(str(result), 'TypeScript check failed: format')
+        self.assertEqual(commands, ['node', 'format'])
+        self.assertEqual(events[-1], 'boundary')
+
+    def test_boundaries_surround_install_and_every_native_command(self):
+        result, _, commands, events = self.run_bounded()
+        self.assertIsInstance(result, dict)
+        self.assertEqual(commands, ['node', 'format', 'typecheck', 'lint', 'emit', 'test'])
+        for index, event in enumerate(events):
+            if event != 'boundary':
+                self.assertEqual(events[index - 1], 'boundary')
+                self.assertEqual(events[index + 1], 'boundary')
+
+    def test_integrity_drift_on_failed_stage_is_fatal_and_withholds_native_failure(self):
+        from native_typescript import InvocationRejected
+        for target in ('source', 'compiler', 'driver', 'node'):
+            def mutate(stage, command, root, node, captured):
+                if stage != 'format': return
+                path = {'source': root / 'value.ts', 'compiler': Path(command[3]),
+                        'driver': captured['driver'], 'node': node}[target]
+                path.write_bytes(b'synthetic drift')
+            with self.subTest(target=target):
+                result, _, commands, _ = self.run_bounded(fail_stage='format', mutate=mutate)
+                self.assertIsInstance(result, InvocationRejected)
+                self.assertEqual(commands, ['node', 'format'])
+                self.assertNotIn('sensitive', str(result))
+
     def test_cli_reviews_all_toolchains_without_changing_ts_install_profile(self):
         import native_typescript
         with patch.object(sys, 'argv', ['native_typescript.py', '--project', '/synthetic-source']), \
              patch('native_typescript.require_clean_review') as review, \
              patch('native_typescript.check_typescript', return_value={}) as check:
             self.assertEqual(native_typescript.main(), 0)
-            review.assert_called_once_with(native_typescript.TOOLING.parent, npm_runtime_caret=True)
+            review.assert_called_once_with(native_typescript.TOOLING.parent, npm_runtime_caret=True, npm_runtime_peers=True)
             check.assert_called_once_with(Path('/synthetic-source'))
 
     def test_bad_sources_stop_before_gate_or_native_execution(self):
@@ -138,7 +231,7 @@ def load_tests(loader, tests, pattern):
 if __name__ == '__main__':
     from security_review import ReviewRejected, require_clean_review
     try:
-        require_clean_review(Path(__file__).resolve().parents[2], npm_runtime_caret=True)
+        require_clean_review(Path(__file__).resolve().parents[2], npm_runtime_caret=True, npm_runtime_peers=True)
     except ReviewRejected as error:
         print('BLOCKED: ' + str(error)); raise SystemExit(1)
     raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(

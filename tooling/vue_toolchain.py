@@ -28,7 +28,7 @@ def materialize(output):
     """Every call repeats whole-repository preflight and the full install gate."""
     try:
         root = verify_toolchain()
-        review = require_clean_review(ROOT.parent.parent, npm_runtime_caret=True)
+        review = require_clean_review(ROOT.parent.parent, npm_runtime_caret=True, npm_runtime_peers=True)
         installation = install_locked('npm', root, output, manifest_sha256=MANIFEST_SHA256,
                                       lock_sha256=LOCK_SHA256, npm_runtime_caret=True)
         verify_toolchain()

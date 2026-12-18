@@ -1,5 +1,6 @@
 """Review publishable working-tree bytes and exact locked package metadata."""
 import argparse
+from dataclasses import asdict
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -15,6 +16,8 @@ from dependency_registry import fetch_npm_execution_review, npm_execution_capabi
 from dependency_json import loads as read_json
 from dependency_metadata import validate_check_clock
 from native_process import run_captured
+from npm_qualification import qualify_npm_mode, verify_npm_qualification
+import vue_hook_disposition as hook_policy
 
 MAX_FILES = 2048
 MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -105,7 +108,8 @@ def _secrets(inputs):
 
 
 def _packages(inputs, *, npm_runtime_caret=False, npm_runtime_peers=False):
-    candidates, root_findings = set(), []
+    candidates, root_findings, contexts = set(), [], {}
+    profile = _npm_profile(npm_runtime_caret, npm_runtime_peers)
     pairs = (('package.json', 'package-lock.json', 'npm', inspect_npm_edges),
              ('Cargo.toml', 'Cargo.lock', 'cargo', inspect_cargo_edges))
     for manifest, lock, ecosystem, inspect in pairs:
@@ -121,51 +125,92 @@ def _packages(inputs, *, npm_runtime_caret=False, npm_runtime_peers=False):
                 if capabilities['install_hooks'] or capabilities['gypfile']:
                     root_findings.append({'kind': 'root-install-capability', 'path': names[0],
                                           'hooks': capabilities['install_hooks'], 'gypfile': capabilities['gypfile']})
+                inventory = graph.inventory
+                if folder == hook_policy.ROOT and (
+                        inventory.manifest_sha256 != hook_policy.MANIFEST_SHA256
+                        or inventory.lock_sha256 != hook_policy.LOCK_SHA256 or profile != hook_policy.PROFILE):
+                    root_findings.append({'kind': 'disposition-context-drift', 'path': folder})
+                for row in inventory.records:
+                    contexts.setdefault((ecosystem, row.package, row.version), []).append(
+                        hook_policy.PackageContext(folder, inventory.manifest_sha256,
+                            inventory.lock_sha256, profile, row.location, row.source, row.declared_integrity))
             candidates.update((ecosystem, row.package, row.version) for row in graph.inventory.records)
     _require(len(candidates) <= MAX_PACKAGES, 'Too many selected package versions')
-    return sorted(candidates), root_findings
+    return sorted(candidates), root_findings, contexts
+
+
+def _npm_profile(caret, peers):
+    return 'stable-runtime-caret-peers-v1' if peers else 'stable-runtime-caret-v1' if caret else 'exact-v1'
 
 
 def review_project(project, *, npm_runtime_caret=False, npm_runtime_peers=False):
-    """Metadata only. No package artifacts, resolver, install or source execution."""
+    """Fresh source review; scoped npm qualification uses first-party fixtures only."""
     try:
         _require(type(npm_runtime_caret) is bool and type(npm_runtime_peers) is bool
                  and (not npm_runtime_peers or npm_runtime_caret), 'Explicit npm requirement profile required')
         started = validate_check_clock(datetime.now(timezone.utc))
         root = Path(project).absolute(); inputs = _snapshot(root)
-        findings = _secrets(inputs); packages = []
+        findings = _secrets(inputs); packages, pending, dispositions = [], [], []
         # Do not transmit a candidate token embedded in malformed package metadata.
         local_findings = bool(findings)
         if not local_findings:
-            candidates, roots = _packages(inputs, npm_runtime_caret=npm_runtime_caret, npm_runtime_peers=npm_runtime_peers)
+            candidates, roots, contexts = _packages(inputs, npm_runtime_caret=npm_runtime_caret, npm_runtime_peers=npm_runtime_peers)
             findings.extend(roots); local_findings = bool(roots)
             if local_findings: candidates = []
             for ecosystem, package, version in candidates:
-                capabilities = (fetch_npm_execution_review(package, version) if ecosystem == 'npm'
+                known_rule = ecosystem == 'npm' and (package, version) in hook_policy.RULES
+                capabilities = ((fetch_npm_execution_review(package, version, include_bindings=True) if known_rule
+                                 else fetch_npm_execution_review(package, version)) if ecosystem == 'npm'
                                 else {'execution_review': 'archive-and-source-required-before-build'})
                 advisories = fetch_advisories(ecosystem, package, version)
                 packages.append({'ecosystem': ecosystem, 'package': package, 'version': version,
                                  'execution': capabilities, 'advisories': advisories})
                 findings.extend({'kind': 'advisory', 'ecosystem': ecosystem, 'package': package,
                                  'version': version, **finding} for finding in advisories['findings'])
+                original = None
                 if capabilities.get('install_hooks') or capabilities.get('gypfile'):
-                    findings.append({'kind': 'install-capability', 'ecosystem': ecosystem,
-                                     'package': package, 'version': version,
-                                     'hooks': capabilities['install_hooks'], 'gypfile': capabilities['gypfile']})
-                _require(len(findings) <= MAX_FINDINGS, 'Too many security findings')
+                    original = {'kind': 'install-capability', 'ecosystem': ecosystem,
+                                'package': package, 'version': version,
+                                'hooks': capabilities['install_hooks'], 'gypfile': capabilities['gypfile']}
+                selected = contexts.get((ecosystem, package, version), [])
+                proposed = hook_policy.disposition(package, version, selected, capabilities, started) if known_rule else None
+                # Disappearing declarations are drift, not a hook-free replacement of the approved bytes.
+                if known_rule and any(c.path == hook_policy.ROOT for c in selected) and proposed is None and original is None:
+                    original = {'kind': 'disposition-binding-drift', 'ecosystem': ecosystem,
+                                'package': package, 'version': version}
+                if proposed is not None:
+                    pending.append((package, version, selected, capabilities, original))
+                elif original is not None:
+                    findings.append(original)
+                _require(len(findings) + len(pending) <= MAX_FINDINGS, 'Too many security findings')
+        # Do not run even disposable native probes when any other finding blocks.
+        qualification = None
+        if pending and not findings:
+            qualification = qualify_npm_mode()
+            verify_npm_qualification(qualification)
         _require(_snapshot(root) == inputs, 'Candidate files changed during security review')
         inventory = hashlib.sha256()
         for name, body in sorted(inputs.items()):
             inventory.update(name.encode() + b'\0' + hashlib.sha256(body).digest())
         finished = validate_check_clock(datetime.now(timezone.utc))
         _require(finished >= started, 'Security review clock moved backward')
+        still_eligible = qualification is not None and not findings and all(
+            hook_policy.disposition(package, version, selected, capabilities, finished) is not None
+            for package, version, selected, capabilities, original in pending)
+        for package, version, selected, capabilities, original in pending:
+            if still_eligible:
+                dispositions.append({'finding': original,
+                    'disposition': hook_policy.disposition(package, version, selected, capabilities, finished),
+                    'contexts': [asdict(context) for context in selected], 'qualification': qualification})
+            else:
+                findings.append(original)
+        _require(len(findings) + len(dispositions) <= MAX_FINDINGS, 'Too many security findings')
         return {'profile': 'working-tree-known-shapes-exact-lock-advisories',
                 'checked_at': finished.isoformat(),
                 'inventory_sha256': inventory.hexdigest(), 'files': len(inputs),
-                'npm_requirement_profile': ('stable-runtime-caret-peers-v1' if npm_runtime_peers else
-                                            'stable-runtime-caret-v1' if npm_runtime_caret else 'exact-v1'),
+                'npm_requirement_profile': _npm_profile(npm_runtime_caret, npm_runtime_peers),
                 'dependency_review': 'not-run-local-findings' if local_findings else 'complete',
-                'packages': packages, 'findings': findings}
+                'packages': packages, 'findings': findings, 'finding_dispositions': dispositions}
     except ReviewRejected:
         raise
     except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):

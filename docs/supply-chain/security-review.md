@@ -13,11 +13,13 @@ you. This prevents a staged secret or lock change hiding behind an unstaged edit
 Nonignored untracked candidates are also scanned. Run:
 
 ```sh
-python3 tooling/security_review.py --project . --npm-runtime-caret
+python3 tooling/security_review.py --project . --npm-runtime-caret --npm-runtime-peers
 ```
 
-The command needs existing Python and Git. It reads candidate bytes and metadata
-only: no package resolver, artifacts, installation, build, hooks or scanner package.
+The command needs existing Python and Git. It reads candidate bytes and metadata.
+For the exact approved Vue graph below, it also qualifies provided physical npm
+with generated first-party fixtures. It acquires no external package artifacts
+and executes no candidate code, hooks or scanner package.
 An unchanged candidate inventory and supported exact npm/Cargo lock graph are
 required. It queries GitHub's reviewed, unreviewed and malware advisories for
 every distinct selected exact package/version, including root-dev and transitive
@@ -66,8 +68,12 @@ A suspected false positive remains blocked until its cause is understood.
 An exception follows the existing owner-approved security-exception procedure:
 state the invariant, exact scope/version, reason, alternatives, compensating
 controls, negative tests, owner, expiry and removal condition in a linked
-specification/PR **before implementation**. This profile implements no allowlist,
-bypass flag or automatic exception consumption. Approval of a documented
+specification/PR **before implementation**. The only implemented disposition is the exact [owner-approved Vue decision](reviews/vue-typecheck/README.md),
+bound to `tooling/vue-typecheck`, its literal manifest/lock and every selected
+context, source/SRI and decoded-command hash. It expires at
+2026-12-24T13:33:20Z. Missing/changed bindings, another graph, unknown hooks/gyp
+or any other finding block. Original findings and explicit dispositions remain
+in the report. It adds no arbitrary allow-hook or disable-scan flag. Approval of a documented
 exception still needs a separately reviewed implementation; it is not permission
 to disable scans, weaken strictness, waive age/bytes, or self-merge.
 
@@ -105,7 +111,7 @@ No universal vulnerability detection, exploitability proof or untrusted-code
 sandbox is claimed. Native output/time limits retain their documented bounds.
 
 For a separately reviewed installed-runtime stable-caret graph, use
-`python3 tooling/security_review.py --project . --npm-runtime-caret` before the
+`python3 tooling/security_review.py --project . --npm-runtime-caret --npm-runtime-peers` before the
 matching materialization profile. Both reports record the profile. Root pins
 remain exact; all other unsupported modes and security blockers still apply.
 The scanner default remains exact-only. Repository-wide CLI/batch/CI preflights
@@ -119,3 +125,12 @@ uses the same selected providers as the [peer materializer](../specifications/np
 Optional absence selects no package. All selected versions still require fresh
 advisory/age/hook review; root peers and unsupported modes reject. These flags
 apply only to npm pairs in a mixed repository; Cargo inspection is unchanged.
+
+The fixed Vue installer repeats this whole-repository review internally, including
+when called directly through its public CLI. A copied graph outside the approved
+root cannot consume the disposition. Fresh execution bindings share the response
+used for registry graph/age/source checks and must match the verified archive.
+Provided npm must match a reviewed source profile before its two disposable
+no-hook/no-bin probes. The installer rechecks tools, scope, inputs and expiry
+around acquisition and each native command. See the
+[native Vue evidence](native-vue-evidence.md) for source profiles and actual results.

@@ -1,5 +1,6 @@
 """Frozen, script-free dependency materialization. CLI has no offline-proof bypass."""
 import argparse
+from dataclasses import asdict
 from datetime import datetime, timezone
 import gzip
 import hashlib
@@ -27,11 +28,13 @@ from dependency_binding import inspect_npm_registry_graph, inspect_cargo_registr
 from dependency_graph import read_npm_requirements, read_cargo_exact_pins
 from dependency_locks import MAX_INPUT_BYTES, require_matching_inputs
 from dependency_registry import (RejectRedirect, fetch_npm_declared_package,
-                                 fetch_cargo_declared_package)
+                                 fetch_cargo_declared_package, npm_execution_bindings)
+import vue_hook_disposition as hook_policy
 
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_FILES = 5000
 MAX_PACKAGES = 128
+SCOPED_NPM_ROOT = Path(__file__).resolve().parent / 'vue-typecheck'
 
 
 class InstallRejected(ValueError):
@@ -51,14 +54,17 @@ def _read(path, limit):
     return body
 
 
-def fetch_package(ecosystem, name, version, *, npm_runtime_caret=False, npm_runtime_peers=False):
+def fetch_package(ecosystem, name, version, *, npm_runtime_caret=False, npm_runtime_peers=False, npm_execution_bindings=False):
     """Fresh canonical metadata only. Tests replace this function, never CLI flags."""
     _require(type(npm_runtime_caret) is bool and type(npm_runtime_peers) is bool
+             and type(npm_execution_bindings) is bool
+             and (not npm_execution_bindings or ecosystem == 'npm')
              and (not npm_runtime_peers or npm_runtime_caret)
              and (not (npm_runtime_caret or npm_runtime_peers) or ecosystem == 'npm'),
              'Unsupported dependency requirement profile')
-    if ecosystem == 'npm' and npm_runtime_caret:
-        return fetch_npm_declared_package(name, version, runtime_caret=True, runtime_peers=npm_runtime_peers)
+    if ecosystem == 'npm' and (npm_runtime_caret or npm_execution_bindings):
+        return fetch_npm_declared_package(name, version, runtime_caret=npm_runtime_caret,
+            runtime_peers=npm_runtime_peers, include_execution_bindings=npm_execution_bindings)
     fetch = fetch_npm_declared_package if ecosystem == 'npm' else fetch_cargo_declared_package
     return fetch(name, version)
 
@@ -118,9 +124,14 @@ def _unpack(body, prefix):
     return files
 
 
-def _archive_manifest(ecosystem, entry, files, pins, peers=(), *, npm_runtime_caret=False, npm_runtime_peers=False):
+def _archive_manifest(ecosystem, entry, files, pins, peers=(), *, npm_runtime_caret=False, npm_runtime_peers=False, execution=None, artifact=None):
     if ecosystem == 'npm':
         manifest = read_json(files['package.json'])
+        if execution is not None:
+            archive_bindings = npm_execution_bindings(manifest, artifact)
+            _require(archive_bindings == {key: execution.get(key) for key in archive_bindings}
+                     and not any(Path(name).name == 'binding.gyp' for name in files),
+                     'Archive execution declarations differ from reviewed metadata')
         actual = set(read_npm_requirements(manifest, include_dev=False, runtime_caret=npm_runtime_caret, runtime_peers=npm_runtime_peers).items())
         _require((read_npm_peers(manifest) if npm_runtime_peers else ()) == peers,
                  'Archive peer declarations differ from checked graph')
@@ -155,13 +166,25 @@ def _run(command, cwd, env):
         raise InstallRejected(message) from None
 
 
-def _materialize(ecosystem, stage, packages, manifest, lock):
+def _materialize(ecosystem, stage, packages, manifest, lock, *, npm_command=None, boundary=None):
+    _require(boundary is None or callable(boundary), 'Native boundary guard required')
+    def run(command, work, env):
+        if boundary is not None: boundary()
+        value = _run(command, work, env)
+        if boundary is not None: boundary()
+        return value
     work, home = stage / 'workspace', stage / 'home'
     work.mkdir(); home.mkdir()
     env = {'PATH': os.environ.get('PATH', os.defpath), 'HOME': str(home),
            'LANG': 'C.UTF-8', 'TMPDIR': str(stage)}
     if ecosystem == 'npm':
         tool = _tool('npm')
+        if npm_command is not None:
+            _require(isinstance(npm_command, tuple) and len(npm_command) == 2
+                     and all(isinstance(value, str) and Path(value).is_absolute()
+                             and Path(value).is_file() for value in npm_command)
+                     and npm_command == (_tool('node'), tool), 'Unrecognized physical npm command')
+        npm_prefix = npm_command if npm_command is not None else (tool,)
         (work / 'package.json').write_bytes(manifest)
         (work / 'package-lock.json').write_bytes(lock)
         user, global_config = home / 'user.npmrc', home / 'global.npmrc'
@@ -172,8 +195,8 @@ def _materialize(ecosystem, stage, packages, manifest, lock):
         commands = []
         for index, (_, body, _, _) in enumerate(packages):
             path = stage / f'artifact-{index}.tgz'; path.write_bytes(body)
-            commands.append([tool, 'cache', 'add', str(path), *flags])
-        commands.append([tool, 'ci', *flags])
+            commands.append([*npm_prefix, 'cache', 'add', str(path), *flags])
+        commands.append([*npm_prefix, 'ci', *flags])
     else:
         tool, rustc = _tool('cargo'), _tool('rustc')
         # CARGO_HOME does not suppress config discovery along the cwd ancestry.
@@ -198,9 +221,10 @@ def _materialize(ecosystem, stage, packages, manifest, lock):
         commands = [[tool, 'fetch', '--frozen', '--offline', '--locked'],
                     [tool, 'metadata', '--frozen', '--offline', '--locked', '--format-version=1']]
     # All archive/graph/integrity evidence was checked before any native process.
-    version = _run([tool, '--version', *(flags if ecosystem == 'npm' else [])], work, env)
+    version = run([*npm_prefix, '--version', *flags] if ecosystem == 'npm'
+                  else [tool, '--version'], work, env)
     for command in commands:
-        _run(command, work, env)
+        run(command, work, env)
     return work, version
 
 
@@ -241,6 +265,32 @@ def _verify_native_result(ecosystem, work, packages, inventory):
         _verify_files(work / 'vendor', expected)
 
 
+def _scoped_dispositions(result, executions, now):
+    """Closed approved graph, including the original disabled findings in evidence."""
+    contexts = {}
+    for entry in result.registry.inventory.records:
+        key = entry.package, entry.version
+        contexts.setdefault(key, []).append(hook_policy.PackageContext(
+            hook_policy.ROOT, hook_policy.MANIFEST_SHA256, hook_policy.LOCK_SHA256,
+            hook_policy.PROFILE, entry.location, entry.source, entry.declared_integrity))
+    dispositions = []
+    _require(set(hook_policy.RULES) <= contexts.keys(), 'Approved hook packages absent')
+    for (name, version), locations in contexts.items():
+        capabilities = executions.get((name, version))
+        _require(isinstance(capabilities, dict), 'Fresh execution bindings unavailable')
+        if (name, version) in hook_policy.RULES:
+            accepted = hook_policy.disposition(name, version, locations, capabilities, now)
+            _require(accepted is not None, 'Approved disabled hook binding changed or expired')
+            dispositions.append({'finding': {'kind': 'install-capability', 'ecosystem': 'npm',
+                'package': name, 'version': version, 'hooks': capabilities['install_hooks'],
+                'gypfile': capabilities['gypfile']}, 'disposition': accepted,
+                'contexts': [asdict(context) for context in locations]})
+        else:
+            _require(capabilities.get('install_hooks') == [] and capabilities.get('gypfile') is False,
+                     'Unapproved execution declaration blocks acquisition')
+    return dispositions
+
+
 def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha256, npm_runtime_caret=False, npm_runtime_peers=False):
     """Fresh evidence and verified archives -> fixed offline native commands.
 
@@ -258,6 +308,12 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
         _require(all(type(value) is str and re.fullmatch('[0-9a-f]{64}', value)
                      for value in (manifest_sha256, lock_sha256)), 'Expected input hash evidence required')
         project, destination = Path(project).resolve(), Path(destination).absolute()
+        scoped = project == SCOPED_NPM_ROOT.resolve()
+        if scoped:
+            _require(ecosystem == 'npm' and npm_runtime_caret and npm_runtime_peers
+                     and manifest_sha256 == hook_policy.MANIFEST_SHA256
+                     and lock_sha256 == hook_policy.LOCK_SHA256,
+                     'Approved Vue installation context changed')
         _require(not destination.exists() and not destination.is_symlink()
                  and destination.parent.is_dir(), 'Output must be a new path in an existing directory')
         names = ('package.json', 'package-lock.json') if ecosystem == 'npm' else ('Cargo.toml', 'Cargo.lock')
@@ -275,11 +331,42 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
                      and root['package'].keys() <= {'name', 'version', 'edition'},
                      'Unsupported Cargo root installation mode')
             inspect = inspect_cargo_registry_graph
-        result = (inspect(manifest, lock, lookup=fetch_package, runtime_caret=npm_runtime_caret, runtime_peers=npm_runtime_peers)
-                  if ecosystem == 'npm' else inspect(manifest, lock, lookup=fetch_package))
+        security = None
+        if scoped:
+            # The public installer must not rely on a wrapper's saved preflight.
+            from security_review import require_clean_review
+            security = require_clean_review(project.parents[1], npm_runtime_caret=True, npm_runtime_peers=True)
+            _require(isinstance(security, dict) and security.get('findings') == [],
+                     'Fresh clean security review required')
+        executions = {}
+        def scoped_lookup(ecosystem, name, version, **profiles):
+            record = fetch_package(ecosystem, name, version, **profiles, npm_execution_bindings=True)
+            executions[(name, version)] = record.execution
+            return record
+        lookup = scoped_lookup if scoped else fetch_package
+        result = (inspect(manifest, lock, lookup=lookup, runtime_caret=npm_runtime_caret, runtime_peers=npm_runtime_peers)
+                  if ecosystem == 'npm' else inspect(manifest, lock, lookup=lookup))
+        _require(ecosystem != 'npm' or scoped or not any((entry.package, entry.version) in hook_policy.RULES
+                                   for entry in result.registry.inventory.records),
+                 'Approved hook packages require the fixed Vue context')
         _require(len(result.registry.entries) <= MAX_PACKAGES, 'Too many locked locations')
         _require(not any(set(c.entry.flags) & {'optional', 'devOptional'} for c in result.registry.entries),
                  'Optional native installation unsupported')
+        qualification, dispositions, npm_command = None, [], None
+        if scoped:
+            # Lazy import: the qualification fixtures reuse this module's fixed mode.
+            from npm_qualification import qualify_npm_mode, verify_npm_qualification
+            dispositions = _scoped_dispositions(result, executions, datetime.now(timezone.utc))
+            qualification = qualify_npm_mode()
+            npm_command = (qualification['node']['path'], qualification['npm']['path'])
+        def scoped_boundary():
+            if not scoped: return
+            now = datetime.now(timezone.utc)
+            _require(all(now >= checked.evidence.registry.retrieved_at for checked in result.registry.entries),
+                     'Clock moved backward at acquisition boundary')
+            _scoped_dispositions(result, executions, now)
+            verify_npm_qualification(qualification)
+            require_matching_inputs(result.registry.inventory, *(_read(project / name, MAX_INPUT_BYTES) for name in names))
         packages, seen, total, expanded = [], set(), 0, 0
         for checked in result.registry.entries:
             entry = checked.entry
@@ -287,7 +374,9 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
             if key in seen: continue
             seen.add(key)
             url = entry.source if ecosystem == 'npm' else f'https://static.crates.io/crates/{entry.package}/{entry.package}-{entry.version}.crate'
+            scoped_boundary()
             body = download_artifact(url)
+            scoped_boundary()
             match = match_artifact_bytes(ecosystem, *key, entry.source, entry.declared_integrity, body)
             total += len(body)
             _require(total <= MAX_TOTAL_BYTES, 'Total archive bytes exceed limit')
@@ -300,7 +389,9 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
             else: pins = {child for parent, child in graph.edges if parent == key}
             peers = dict(graph.peer_declarations).get(entry.location, ()) if ecosystem == 'npm' else ()
             _archive_manifest(ecosystem, entry, files, pins, peers, npm_runtime_caret=npm_runtime_caret,
-                              npm_runtime_peers=npm_runtime_peers)
+                              npm_runtime_peers=npm_runtime_peers,
+                              execution=executions.get(key) if scoped else None,
+                              artifact=checked.evidence.artifact if scoped else None)
             packages.append((entry, body, files, match))
         boundary = datetime.now(timezone.utc)
         _require(all(boundary >= c.evidence.registry.retrieved_at for c in result.registry.entries),
@@ -309,12 +400,17 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
         # Stage a frozen copy: changes to original inputs during installation cannot change native inputs.
         with tempfile.TemporaryDirectory(prefix='dm-dependencies-', dir=destination.parent) as temp:
             stage = Path(temp)
-            work, version = _materialize(ecosystem, stage, packages, manifest, lock)
+            scoped_boundary()
+            work, version = (_materialize(ecosystem, stage, packages, manifest, lock, npm_command=npm_command, boundary=scoped_boundary)
+                             if scoped else _materialize(ecosystem, stage, packages, manifest, lock))
+            scoped_boundary()
             require_matching_inputs(result.registry.inventory, *(_read(work / name, MAX_INPUT_BYTES) for name in names))
             _verify_native_result(ecosystem, work, packages, result.registry.inventory)
             gate_hash = hashlib.sha256()
             source_root = Path(__file__).parent
             gate_sources = [*source_root.glob('dependency_*.py'), source_root / 'native_process.py']
+            if scoped:
+                gate_sources.extend((source_root / 'vue_hook_disposition.py', source_root / 'npm_qualification.py'))
             for source in sorted(gate_sources):
                 gate_hash.update(source.name.encode() + b'\0' + source.read_bytes())
             report = {'gate_sha256': gate_hash.hexdigest(), 'ecosystem': ecosystem, 'mode': 'offline-no-package-execution',
@@ -327,6 +423,10 @@ def install_locked(ecosystem, project, destination, *, manifest_sha256, lock_sha
                            'published_at': c.evidence.registry.metadata.published_at.isoformat(),
                            'checked_at': c.evidence.registry.retrieved_at.isoformat()}
                           for e, _, _, m in packages for c in result.registry.entries if c.entry == e]}
+            if scoped:
+                report['security'] = security
+                report['finding_dispositions'] = dispositions
+                report['npm_qualification'] = qualification
             if ecosystem == 'npm':
                 report['npm_selection'] = {'root_dev': True, 'installed_package_dev': False}
                 report['npm_requirement_profile'] = ('stable-runtime-caret-peers-v1' if npm_runtime_peers else

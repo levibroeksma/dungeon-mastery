@@ -24,26 +24,18 @@ jobs:
           cd repository
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet origin "$REVISION"
           git checkout --quiet --detach "$REVISION"
-      - name: Test security boundaries without live sources or package execution
+      - name: Test all local boundaries without package execution
         shell: bash
         run: |
           set -euo pipefail
           cd repository
-          python3 -m unittest discover -s tooling/tests -p 'test_dependency_advisories.py' -v
-          python3 -m unittest discover -s tooling/tests -p 'test_security_review.py' -v
-          python3 -m unittest discover -s tooling/tests -p 'test_npm_execution_review.py' -v
+          python3 -m unittest discover -s tooling/tests -v
       - name: Review publishable files and all exact locked packages before execution
         shell: bash
         run: |
           set -euo pipefail
           cd repository
-          python3 tooling/security_review.py --project . --npm-runtime-caret
-      - name: Test metadata core without downloading packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd repository
-          python3 -m unittest discover -s tooling/tests -p 'test_dependency*.py' -v
+          python3 tooling/security_review.py --project . --npm-runtime-caret --npm-runtime-peers
       - name: Verify bounded toolchain setup and block application packages
         shell: bash
         run: |
@@ -62,12 +54,6 @@ jobs:
           test -x "${cargo_bins[0]}"
           export PATH="$(dirname "${cargo_bins[0]}"):$PATH"
           python3 tooling/tests/test_dependency_install.py npm cargo
-      - name: Test native Rust command boundaries without a compiler
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd repository
-          python3 -m unittest discover -s tooling/tests -p 'test_native_rust.py' -v
       - name: Exercise native Rust format lint and test commands
         shell: bash
         env:
@@ -87,13 +73,6 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/tests/test_dependency_npm_selection.py
-      - name: Test shared process and TypeScript boundaries without compiler execution
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd repository
-          python3 -m unittest discover -s tooling/tests -p 'test_native_process.py' -v
-          python3 -m unittest discover -s tooling/tests -p 'test_native_typescript.py' -v
       - name: Exercise fresh-gated TypeScript format typing lint and native tests
         shell: bash
         # GH_TOKEN authenticates metadata only; compiler/test subprocesses use a clean env.
@@ -109,13 +88,13 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/tests/test_dependency_npm_caret.py
-      - name: Prove repeatable fresh-gated Vue compiler materialization without package execution
+      - name: Exercise fresh-gated official Vue format lint strict typing and logic tests
         shell: bash
+        # Metadata uses GH_TOKEN; npm/compiler/test subprocesses receive a clean env.
         run: |
           set -euo pipefail
           cd repository
-          python3 -m unittest discover -s tooling/tests -p 'test_vue_toolchain.py' -v
-          python3 tooling/tests/test_vue_toolchain.py
+          python3 tooling/tests/test_native_vue.py
       - name: Prove peer registry archive and offline npm boundaries with disposable packages
         shell: bash
         env:

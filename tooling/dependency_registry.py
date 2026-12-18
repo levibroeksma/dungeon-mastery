@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.client import HTTPException
+import hashlib
 import re
 from urllib.error import URLError
 from urllib.parse import quote
@@ -154,6 +155,7 @@ class NpmPackageEvidence:
     declaration: RegistryArtifactEvidence
     dependencies: tuple
     peers: tuple = ()
+    execution: dict | None = None
 
 
 def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
@@ -162,17 +164,20 @@ def fetch_declared_artifact(ecosystem, package, version, *, clock=None):
     return _declared_artifact(ecosystem, version, evidence, document)
 
 
-def fetch_npm_declared_package(package, version, *, clock=None, runtime_caret=False, runtime_peers=False):
+def fetch_npm_declared_package(package, version, *, clock=None, runtime_caret=False, runtime_peers=False, include_execution_bindings=False):
     """One response for identity, age, artifact and raw supported requirements."""
     _require(type(runtime_caret) is bool and type(runtime_peers) is bool
+             and type(include_execution_bindings) is bool
              and (not runtime_peers or runtime_caret), 'Explicit npm requirement profile required')
     evidence, document = _lookup_version('npm', package, version, clock=clock)
     declaration = _declared_artifact('npm', version, evidence, document)
     try:
         pins = read_npm_requirements(document['versions'][version], include_dev=False, runtime_caret=runtime_caret, runtime_peers=runtime_peers)
         peers = read_npm_peers(document['versions'][version]) if runtime_peers else ()
-        return NpmPackageEvidence(declaration, tuple(sorted(pins.items())), peers)
-    except (GraphRejected, MetadataRejected, PeerRejected):
+        execution = (_npm_execution_review(evidence, document, version, include_bindings=True)
+                     if include_execution_bindings else None)
+        return NpmPackageEvidence(declaration, tuple(sorted(pins.items())), peers, execution)
+    except (GraphRejected, MetadataRejected, PeerRejected, ValueError, KeyError, TypeError, RecursionError):
         raise RegistryRejected('npm dependency declarations unavailable or unsupported') from None
 
 
@@ -256,19 +261,37 @@ def npm_execution_capabilities(manifest):
     return {'install_hooks': [name for name in hooks if name in scripts], 'has_bin': bool(bins), 'gypfile': gyp}
 
 
-def fetch_npm_execution_review(package, version):
+def npm_execution_bindings(manifest, artifact):
+    """Exact script digests and declared artifact identity; never execution authority."""
+    capabilities = npm_execution_capabilities(manifest)
+    scripts = manifest.get('scripts', {})
+    return {**capabilities, 'source': artifact.source, 'integrity': artifact.integrity,
+            'hook_sha256': {name: hashlib.sha256(scripts[name].encode('utf-8')).hexdigest()
+                            for name in capabilities['install_hooks']}}
+
+
+def _npm_execution_review(evidence, document, version, *, include_bindings):
+    manifest = document['versions'][version]
+    capabilities = (npm_execution_bindings(manifest, _declared_artifact('npm', version, evidence, document).artifact)
+                    if include_bindings else npm_execution_capabilities(manifest))
+    return {'metadata_endpoint': evidence.endpoint,
+            'published_at': evidence.metadata.published_at.isoformat(),
+            'checked_at': evidence.retrieved_at.isoformat(), **capabilities}
+
+
+def fetch_npm_execution_review(package, version, *, include_bindings=False):
     """Fresh age/source evidence plus capabilities, not execution approval.
 
     Publisher dev scripts are unselected. The union includes root lifecycle
     hooks, not a claim that every hook runs in every consumer mode. Bin presence
     is disclosed; script-free materialization never links or invokes those bins.
+    Opt-in bindings validate declared source/integrity and hash exact UTF-8 hook
+    strings from this same response, without returning command text.
     """
+    _require(type(include_bindings) is bool, 'Explicit npm execution binding profile required')
     try:
         evidence, document = _lookup_version('npm', package, version)
-        capabilities = npm_execution_capabilities(document['versions'][version])
-        return {'metadata_endpoint': evidence.endpoint,
-                'published_at': evidence.metadata.published_at.isoformat(),
-                'checked_at': evidence.retrieved_at.isoformat(), **capabilities}
+        return _npm_execution_review(evidence, document, version, include_bindings=include_bindings)
     except RegistryRejected:
         raise
     except (ValueError, KeyError, TypeError, RecursionError):

@@ -103,3 +103,11 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/tests/test_dependency_npm_peer_install.py
+
+      - name: Check actual architecture and qualify native static parser fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/architecture.py --project .
+          python3 tooling/tests/test_architecture_frontend.py

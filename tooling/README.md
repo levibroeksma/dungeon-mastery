@@ -63,3 +63,10 @@ For immutable PR dependency changes, run `python3 tooling/dependency_changes.py
 --project . --base FULL_BASE_SHA --head FULL_HEAD_SHA`. Read the
 [target/lock procedure](../docs/supply-chain/target-lock-governance.md) for
 input scope, strict failures and the deferred real Worker build proof.
+
+Worker proof in progress: `python3 tooling/worker_preflight.py --rust-bin
+/physical/toolchain/bin` reads existing cargo/rustc and wasm32 target file hashes
+without starting a process or installing missing targets. A successful observation
+is not tool qualification, ABI compatibility or Worker build/runtime proof. See
+[the active specification](../docs/specifications/worker-proof.md). Missing inputs
+block; do not run a build helper that repairs them by downloading packages.

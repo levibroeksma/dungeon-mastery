@@ -40,6 +40,16 @@ jobs:
           set -euo pipefail
           cd repository
           python3 -m unittest discover -s tooling/tests -v
+      - name: Observe provided Rust target files without installing missing inputs
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          python3 tooling/worker_preflight.py --rust-bin "$(dirname "${cargo_bins[0]}")"
       - name: Review publishable files and all exact locked packages before execution
         shell: bash
         run: |

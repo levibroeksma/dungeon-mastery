@@ -15,9 +15,9 @@ class PreflightRejected(ValueError):
     """The existing target/tool paths cannot support even a file-presence observation."""
 
 
-def _require(condition):
+def _require(condition, message="Existing regular physical Rust toolchain/target files required; no installation attempted"):
     if not condition:
-        raise PreflightRejected('Existing regular physical Rust toolchain/target files required; no installation attempted')
+        raise PreflightRejected(message)
 
 
 def _regular(path, *, executable=False):
@@ -49,7 +49,9 @@ def inspect_target(binary_directory):
         tools = {name: binary / name for name in ('cargo', 'rustc')}
         total = sum(_regular(path, executable=True) for path in tools.values())
         target = binary.parent / 'lib/rustlib' / TARGET / 'lib'
-        _require(target.is_dir() and not any(p.is_symlink() for p in (target, *target.parents)))
+        _require(target.is_dir(), 'WASM target directory unavailable; no installation attempted')
+        _require(not any(p.is_symlink() for p in (target, *target.parents)),
+                 'Linked WASM target directory rejected; no installation attempted')
         files = []
         for path in target.iterdir():
             files.append(path)

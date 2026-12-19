@@ -38,6 +38,15 @@ class WorkerPreflightTests(unittest.TestCase):
                 with self.assertRaises(PreflightRejected): inspect_target(binary)
                 native.assert_not_called()
 
+    def test_missing_target_directory_has_actionable_fixed_diagnostic(self):
+        from worker_preflight import inspect_target, PreflightRejected
+        import shutil
+        with tempfile.TemporaryDirectory() as temp:
+            binary, libs = self.fixture(Path(temp))
+            shutil.rmtree(libs)
+            with self.assertRaisesRegex(PreflightRejected, 'WASM target directory unavailable'):
+                inspect_target(binary)
+
     def test_links_cannot_substitute_tools_libraries_or_ancestor(self):
         from worker_preflight import inspect_target, PreflightRejected
         for selection in ('tool', 'library', 'directory'):

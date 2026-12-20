@@ -90,8 +90,12 @@ def _registry_requirement(value):
 def _cargo_manifest_sources(manifest):
     _require(not any(k in manifest for k in ('workspace', 'patch', 'replace')),
              'Cargo workspace or source override unsupported')
+    _require('workspace' not in _object(manifest.get('package', {})),
+             'Cargo package workspace selection unsupported')
     scopes = [manifest, *_object(manifest.get('target', {})).values()]
     for scope in scopes:
+        _require(not any(k in _object(scope) for k in ('dev_dependencies', 'build_dependencies')),
+                 'Legacy Cargo dependency tables unsupported')
         for key in ('dependencies', 'dev-dependencies', 'build-dependencies'):
             for declaration in _object(_object(scope).get(key, {})).values():
                 if isinstance(declaration, str):

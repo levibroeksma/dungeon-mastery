@@ -58,3 +58,8 @@ For basic import/crate boundaries and nonblocking duplication/size signals, use
 [architecture routine](../docs/contributing/architecture-checks.md) for supported
 resolution, co-located classification/roles and explicit coverage limits.
 No initialized application source is reported as not applicable, not validated.
+
+For immutable PR dependency changes, run `python3 tooling/dependency_changes.py
+--project . --base FULL_BASE_SHA --head FULL_HEAD_SHA`. Read the
+[target/lock procedure](../docs/supply-chain/target-lock-governance.md) for
+input scope, strict failures and the deferred real Worker build proof.

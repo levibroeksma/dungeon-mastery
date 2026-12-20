@@ -24,6 +24,16 @@ jobs:
           cd repository
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet origin "$REVISION"
           git checkout --quiet --detach "$REVISION"
+      - name: Show immutable direct and transitive dependency changes before installation
+        shell: bash
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha || github.sha }}
+          HEAD_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          cd repository
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet origin "$BASE_REVISION" "$HEAD_REVISION"
+          python3 tooling/dependency_changes.py --project . --base "$BASE_REVISION" --head "$HEAD_REVISION"
       - name: Test all local boundaries without package execution
         shell: bash
         run: |

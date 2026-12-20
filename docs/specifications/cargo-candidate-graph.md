@@ -1,0 +1,114 @@
+# Observed SDK lock graph through a metadata-only gateway
+
+Status: specified internal #25 work in draft PR83. Source authorization: accepted
+metadata-before-install dependency policy, #25 technical proof and the existing
+provided-Cargo synthetic qualification. Base main d4b7fd6; implementation starts
+at child head c67b91d. No new dependencies, infrastructure, deployments or cost.
+
+## Scope and fixed inputs
+
+Observe a freshly generated Cargo lock for the official workers-rs0.9.0 hello
+world template dependency shape: worker and worker-macros, each exact=0.9.0,
+edition2021, no extra feature flags. Only a disposable first-party source stub
+and build-marker script exist. No application SDK manifest is activated.
+This records Cargo's resolution and corroborates selected records; it does NOT
+independently implement semver/feature/cfg resolution, qualify an SDK build,
+admit package execution or grant installation permission.
+
+Public interfaces: `parse_lock(body)` returns a sorted list of records with
+package/version/checksum (root checksum None) and dependencies as a sorted list
+of {package,version}. ROOT=`dm-worker-metadata-candidate`, version0.0.0; PINS=
+worker0.9.0 and worker-macros0.9.0. Other records must be canonical crates.io,
+unique exact versions/checksums, structurally reachable from root. Ambiguous,
+missing, duplicate or foreign-source references and unexpected fields reject.
+
+`MetadataGateway()` is a context manager exposing `origin`, `port`, `indexes`
+and `check()`. GET /index/config.json returns a private artifact sink. Only
+/index/<canonical sparse package path> can trigger bounded canonical index reads.
+No arbitrary forward proxy, credential/body/query/fragment, foreign Host/URI,
+CONNECT, artifacts or alternate source. Forbidden/excessive requests poison the
+whole observation. Tests patch the module's `read_document` with synthetic index
+bytes; they cannot serve artifact bodies. Real loopback tests never run Cargo.
+
+`observe(cargo,rustc)` is the explicit native route. It first binds both physical
+provided Linux tools to previously observed exact hashes, then reruns the closed
+synthetic qualification. Fresh HOME/CARGO_HOME/config, clean subprocess env,
+forced local proxy/source replacement, no inherited wrappers/credentials. Only
+version probes (qualification) and fixed generate-lockfile; no metadata/build/
+install/update/rustup command. Tool/source hashes and all no-artifact/no-target/
+no-source-cache/no-marker invariants are checked around actual resolution.
+
+After Cargo exits, inspect its complete lock structure and corroborate EVERY
+registry record using that run's canonical index bytes plus fresh exact version
+and dependencies API responses. Require checksum parity, non-yanked state and
+real UTC age>=48h. Preserve all API feature/optional/target/build/dev declarations;
+every observed lock edge must reference a declared package. No independent
+active-feature/target-set or build-compatibility claim. Drift, unknown schemas,
+young/missing metadata or unsupported graph blocks without fallback.
+
+## Bounds and assertions
+
+At most192 index/package identities,384 native HTTP requests,64MiB total index
+bytes,128MiB served bytes,1MiB lock,192 registry records,64KiB native output,
+8MiB emitted report; existing reader response/row/dependency limits still apply.
+Observation/admission deadline240seconds, each canonical read15seconds, native
+command bounded by remaining budget. Checks occur between reads; an in-flight
+read and server cleanup can finish after that deadline, within the five-minute
+CI step envelope. This is not a claim of a hard240-second whole-call timeout. Existing native capture is a post-exit size bound,
+not a disk quota/process sandbox. Metadata gateway likewise is NOT OS network
+containment for malicious provided tools. Reviewed provided bytes are required.
+No reserved Cloud port is selected. Workspace/server clean up on either result.
+
+| Condition | Expected observable result |
+| --- | --- |
+| Unknown/missing/mixed/changed tool bytes | Reject before qualification/native execution |
+| Fixed metadata-only mode | Fresh private inputs, exact root pins, no artifacts/build/source outputs |
+| Valid canonical lock | Exact identities, sources, checksums and unambiguous reachable edges retained |
+| Artifact/foreign/unknown/excessive HTTP | Empty rejection, poisoned observation, no fallback |
+| Any selected record not corroborated or age<48h | Whole observation blocked |
+| Success | Source/tool/lock/manifest hashes, exact graph and corroborated records; explicit NOT-INSTALL result |
+
+## Verification plan
+
+Specification then failing Python public-boundary tests. Implement the smallest
+fixed observer. Discovery tests never execute native Cargo. Only an explicit
+provided-tool CI invocation can prove actual SDK lock generation; mocked success
+is not native evidence. Review and stage sources, run fresh repository security
+review before CI starts native observation. Keep missing-target guard and full
+Worker criteria; this scope cannot turn an incomplete PR green by omission.
+
+No install, target repair, private component materialization, WASM/runtime result,
+API-choice acceptance or all-security-completeness claim is introduced.
+
+## Boundary evidence before native observation
+
+An isolated agent wrote the first public test and observed actual missing-module
+Red before implementation. Its nine tests cover exact pins, multiple-version
+reference ambiguity, foreign sources/checksums, duplicate/orphan records, real
+loopback metadata/rejection/request-budget behavior and rejection of unknown
+provided tool bytes before any socket/process. Root reviewed/copied the frozen
+file and added a tenth test of mocked NEGATIVE native outcomes: changed inputs,
+missing lock, unexpected project files, artifact/source cache and target output
+must reject before candidate API reads. Such mocks are never native proof.
+
+A content-type adjustment accidentally reparsed a malformed URI in the rejection
+path; the existing malformed-URI case was Red, then Green after selecting the
+reply media type only from an already validated path. No test was weakened.
+Ten focused Python cases pass. Local Cargo is absent; actual provided-Cargo SDK
+lock generation and selected-record corroboration remain unproved until CI.
+
+Independent read-only review confirmed the command/env/pin envelope and exposed
+header-presence/duplicate-length gaps; root also identified that alternate-source
+fields in unselected index rows could reach Cargo before selected-record review.
+Eleven new failing subcases reproduced those gaps. The gateway now validates
+ALL served rows against known v1/v2 fields, bounded dependency objects and
+registry absent/null only; git/path/artifact/alternate/unknown forms reject
+before response. Credential/Transfer-Encoding headers reject by presence, even
+empty, and Content-Length must be absent or one literal0. All ten focused cases
+then passed. The separate candidate reader's broader canonical declaration
+support is unchanged; this native observer deliberately supports less.
+
+The native route emits a clearly labeled lock-only summary after actual
+no-artifact/output checks, before API corroboration. A later metadata/age failure
+still exits nonzero; that summary is never complete-candidate or install proof.
+Only the final full report establishes this limited corroboration result.

@@ -68,6 +68,18 @@ jobs:
           test -x "${cargo_bins[0]}"
           export PATH="$(dirname "${cargo_bins[0]}"):$PATH"
           python3 tooling/native_rust.py --project crates/domain
+      - name: Observe fixed SDK lock and corroborate every selected metadata record
+        timeout-minutes: 5
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          rust_bin="$(dirname "${cargo_bins[0]}")"
+          python3 tooling/cargo_candidate_graph.py --cargo "${cargo_bins[0]}" --rustc "$rust_bin/rustc"
       - name: Observe provided Rust target files without installing missing inputs
         shell: bash
         env:

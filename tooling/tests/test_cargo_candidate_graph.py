@@ -1,0 +1,249 @@
+"""Candidate graph boundaries; discovery never starts Cargo or fetches providers."""
+from copy import deepcopy
+import http.client
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cargo_candidate_graph import GraphRejected, MetadataGateway, parse_lock, observe, TOOL_HASHES
+from cargo_sparse_metadata import SparseRejected
+
+ROOT = 'dm-worker-metadata-candidate'
+SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
+LEAF = 'metadata-fixture-leaf'
+
+
+def entries():
+    rows = [{'name': ROOT, 'version': '0.0.0', 'dependencies': ['worker', 'worker-macros']}]
+    for name, version, checksum, dependencies in (
+            ('worker', '0.9.0', 'a' * 64, [LEAF + ' 1.0.0']),
+            ('worker-macros', '0.9.0', 'b' * 64, [LEAF + ' 2.0.0']),
+            (LEAF, '1.0.0', 'c' * 64, []), (LEAF, '2.0.0', 'd' * 64, [])):
+        row = {'name': name, 'version': version, 'source': SOURCE, 'checksum': checksum}
+        if dependencies: row['dependencies'] = dependencies
+        rows.append(row)
+    return rows
+
+
+def lock(rows=None):
+    lines = ['version = 3']
+    for row in entries() if rows is None else rows:
+        lines.append('[[package]]')
+        for key, value in row.items():
+            lines.append(key + '=' + json.dumps(value))
+    return ('\n'.join(lines) + '\n').encode()
+
+
+def index(name='worker'):
+    row = {'name': name, 'vers': '0.9.0', 'deps': [], 'features': {},
+           'cksum': 'a' * 64, 'yanked': False}
+    return (json.dumps(row) + '\n').encode()
+
+
+def request(gateway, path, *, method='GET', headers=(), host='default'):
+    connection = http.client.HTTPConnection('127.0.0.1', gateway.port, timeout=3)
+    try:
+        connection.putrequest(method, path, skip_host=True)
+        if host is not None:
+            connection.putheader('Host', f'127.0.0.1:{gateway.port}' if host == 'default' else host)
+        for key, value in headers: connection.putheader(key, value)
+        connection.endheaders()
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
+
+
+class LockTests(unittest.TestCase):
+    def test_invalid_lock_is_rejected(self):
+        with self.assertRaises(GraphRejected):
+            parse_lock(b'not toml')
+
+    def test_exact_root_and_unambiguous_multiple_version_edges(self):
+        report = parse_lock(lock())
+        identities = [(row['package'], row['version']) for row in report]
+        self.assertEqual(identities, sorted(identities))
+        self.assertEqual(set(identities), {(ROOT, '0.0.0'), ('worker', '0.9.0'),
+            ('worker-macros', '0.9.0'), (LEAF, '1.0.0'), (LEAF, '2.0.0')})
+        by_id = {(row['package'], row['version']): row for row in report}
+        self.assertIsNone(by_id[(ROOT, '0.0.0')]['checksum'])
+        self.assertEqual(by_id[('worker', '0.9.0')]['checksum'], 'a' * 64)
+        self.assertEqual(by_id[('worker', '0.9.0')]['dependencies'],
+                         [{'package': LEAF, 'version': '1.0.0'}])
+        self.assertEqual(by_id[('worker-macros', '0.9.0')]['dependencies'],
+                         [{'package': LEAF, 'version': '2.0.0'}])
+        self.assertEqual(by_id[(ROOT, '0.0.0')]['dependencies'],
+                         [{'package': 'worker', 'version': '0.9.0'},
+                          {'package': 'worker-macros', 'version': '0.9.0'}])
+
+    def test_root_identity_pins_sources_checksums_references_and_orphans_reject(self):
+        for mutation in ('root-name', 'root-version', 'root-dependency', 'root-source',
+                         'pin', 'foreign-source', 'missing-source', 'checksum',
+                         'duplicate-package', 'duplicate-edge', 'ambiguous-edge',
+                         'missing-edge', 'orphan', 'unexpected-field'):
+            rows = entries()
+            if mutation == 'root-name': rows[0]['name'] = 'other-root'
+            if mutation == 'root-version': rows[0]['version'] = '1.0.0'
+            if mutation == 'root-dependency': rows[0]['dependencies'].append(LEAF + ' 1.0.0')
+            if mutation == 'root-source': rows[0]['source'] = SOURCE
+            if mutation == 'pin': rows[1]['version'] = '0.9.1'
+            if mutation == 'foreign-source': rows[1]['source'] = 'registry+https://outside.invalid/index'
+            if mutation == 'missing-source': rows[1].pop('source')
+            if mutation == 'checksum': rows[1]['checksum'] = 'not-a-sha256'
+            if mutation == 'duplicate-package': rows.append(deepcopy(rows[-1]))
+            if mutation == 'duplicate-edge': rows[1]['dependencies'] *= 2
+            if mutation == 'ambiguous-edge': rows[1]['dependencies'] = [LEAF]
+            if mutation == 'missing-edge': rows[1]['dependencies'] = ['not-in-this-lock']
+            if mutation == 'orphan': rows.append({'name': 'unused', 'version': '1.0.0',
+                                                 'source': SOURCE, 'checksum': 'e' * 64})
+            if mutation == 'unexpected-field': rows[1]['replace'] = 'other'
+            with self.subTest(mutation=mutation), patch('cargo_candidate_graph.read_document') as network:
+                with self.assertRaises(GraphRejected): parse_lock(lock(rows))
+                network.assert_not_called()
+
+    def test_lock_format_and_size_are_bounded(self):
+        body = lock()
+        for value in (b'', b'\xff', body.replace(b'version = 3', b'version = 99'),
+                      body + b'extra=true\n', b'x' * (1024 * 1024 + 1)):
+            with self.subTest(value=value[:24]), self.assertRaises(GraphRejected): parse_lock(value)
+
+
+class GatewayTests(unittest.TestCase):
+    def test_config_and_exact_canonical_index_route_serve_metadata_only(self):
+        body = index()
+        with patch('cargo_candidate_graph.read_document', return_value=body) as provider:
+            with MetadataGateway() as gateway:
+                status, response = request(gateway, '/index/config.json')
+                self.assertEqual(status, 200)
+                config = json.loads(response)
+                self.assertTrue(config['dl'].startswith(gateway.origin + '/artifacts'))
+                status, response = request(gateway, '/index/wo/rk/worker')
+                self.assertEqual(status, 200); self.assertEqual(response, body)
+                self.assertEqual(gateway.indexes['worker'], body)
+                report = gateway.check()
+                self.assertEqual(report['artifact_requests'], 0)
+                self.assertGreaterEqual(report['requests'], 2)
+            self.assertTrue(provider.called)
+            self.assertTrue(all(call.args == ('https://index.crates.io/wo/rk/worker',)
+                                for call in provider.call_args_list))
+
+    def test_forbidden_requests_are_empty_and_poison_the_observation(self):
+        cases = [('/artifacts/worker/0.9.0/download', 'GET', (), 'default'),
+            ('/unknown', 'GET', (), 'default'),
+            ('/index/not/the/worker', 'GET', (), 'default'),
+            ('/index/wo/rk/worker?next=1', 'GET', (), 'default'),
+            ('/index/wo/rk/worker#fragment', 'GET', (), 'default'),
+            ('http://outside.invalid/index/config.json', 'GET', (), 'default'),
+            ('http://[broken', 'GET', (), 'default'),
+            ('/index/config.json', 'GET', (), 'outside.invalid'),
+            ('/index/config.json', 'GET', (), None),
+            ('outside.invalid:443', 'CONNECT', (), 'default'),
+            ('/index/config.json', 'POST', (), 'default'),
+            ('/index/config.json', 'FROB', (), 'default'),
+            ('/index/config.json', 'GET', (('Content-Length', '1'),), 'default'),
+            ('/index/config.json', 'GET', (('Transfer-Encoding', 'chunked'),), 'default'),
+            ('/index/config.json', 'GET', (('Authorization', 'synthetic-only'),), 'default'),
+            ('/index/config.json', 'GET', (('Proxy-Authorization', 'synthetic-only'),), 'default'),
+            ('/index/config.json', 'GET', (('Authorization', ''),), 'default'),
+            ('/index/config.json', 'GET', (('Authorization', ''), ('Authorization', 'synthetic-only')), 'default'),
+            ('/index/config.json', 'GET', (('Proxy-Authorization', ''),), 'default'),
+            ('/index/config.json', 'GET', (('Transfer-Encoding', ''),), 'default'),
+            ('/index/config.json', 'GET', (('Content-Length', '0'), ('Content-Length', '1')), 'default'),
+            ('/index/config.json', 'GET', (('X-Synthetic', 'x' * 9000),), 'default')]
+        for path, method, headers, host in cases:
+            with self.subTest(path=path, method=method, headers=headers[:1]), \
+                 patch('cargo_candidate_graph.read_document') as provider:
+                with MetadataGateway() as gateway:
+                    status, body = request(gateway, path, method=method, headers=headers, host=host)
+                    self.assertEqual(status, 403); self.assertEqual(body, b'')
+                    with self.assertRaises(GraphRejected): gateway.check()
+                provider.assert_not_called()
+
+    def test_unknown_malformed_or_oversized_index_poison_without_serving_it(self):
+        unsafe = []
+        for mutation in ('foreign-registry', 'canonical-explicit-registry', 'git', 'path', 'artifact', 'future-schema'):
+            row = json.loads(index())
+            dep = {'name': 'other', 'req': '^1.0', 'features': [], 'optional': False,
+                   'default_features': True, 'kind': 'normal', 'target': None}
+            if mutation == 'foreign-registry': dep['registry'] = 'https://outside.invalid/index'
+            if mutation == 'canonical-explicit-registry': dep['registry'] = 'https://github.com/rust-lang/crates.io-index'
+            if mutation == 'git': dep['git'] = 'https://outside.invalid/repo'
+            if mutation == 'path': dep['path'] = '/outside'
+            if mutation == 'artifact': dep['artifact'] = ['bin']
+            if mutation == 'future-schema': row['v'] = 3
+            row['deps'] = [dep]; unsafe.append((json.dumps(row) + '\n').encode())
+        for result in (b'not-json\n', index('other'), b'x' * (4 * 1024 * 1024 + 1), *unsafe):
+            with self.subTest(result=result[:24]), patch('cargo_candidate_graph.read_document', return_value=result):
+                with MetadataGateway() as gateway:
+                    status, body = request(gateway, '/index/wo/rk/worker')
+                    self.assertEqual((status, body), (403, b''))
+                    with self.assertRaises(GraphRejected): gateway.check()
+        with patch('cargo_candidate_graph.read_document', side_effect=SparseRejected('synthetic provider failure')):
+            with MetadataGateway() as gateway:
+                self.assertEqual(request(gateway, '/index/wo/rk/worker'), (403, b''))
+                with self.assertRaises(GraphRejected): gateway.check()
+
+    def test_request_budget_is_finite_even_for_inert_config_metadata(self):
+        with patch('cargo_candidate_graph.read_document') as provider:
+            with MetadataGateway() as gateway:
+                for unused in range(384):
+                    self.assertEqual(request(gateway, '/index/config.json')[0], 200)
+                self.assertEqual(request(gateway, '/index/config.json'), (403, b''))
+                with self.assertRaises(GraphRejected): gateway.check()
+            provider.assert_not_called()
+
+
+class NativeBoundaryTests(unittest.TestCase):
+    def test_mocked_negative_outputs_block_before_candidate_api_reads(self):
+        # These process/qualification doubles are NEGATIVE boundary tests only.
+        # No mocked outcome is evidence of actual native Cargo resolution.
+        for mutation, message in (('missing-lock', 'lock output'), ('manifest', 'changed inputs'),
+                ('marker', 'unexpected project output'), ('extra-file', 'unexpected project output'),
+                ('target', 'artifact/build output'), ('archive', 'artifact/build output'),
+                ('source-cache', 'artifact/build output')):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                for name in ('cargo', 'rustc'):
+                    path = root / name; path.write_bytes(b'\x7fELFsynthetic-' + name.encode()); path.chmod(0o700)
+                def native(command, *, cwd, env, timeout, max_output_bytes):
+                    self.assertEqual(command[1], 'generate-lockfile')
+                    self.assertNotIn('GH_TOKEN', env); self.assertNotIn('RUSTC_WRAPPER', env)
+                    self.assertLessEqual(timeout, 240); self.assertEqual(max_output_bytes, 65536)
+                    rows = entries()[:3]
+                    for row in rows[1:]: row.pop('dependencies', None)
+                    if mutation != 'missing-lock': (cwd / 'Cargo.lock').write_bytes(lock(rows))
+                    if mutation == 'manifest': (cwd / 'Cargo.toml').write_bytes(b'changed')
+                    if mutation == 'marker': (cwd / 'EXECUTED').touch()
+                    if mutation == 'extra-file': (cwd / 'unreviewed.rs').touch()
+                    if mutation == 'target': Path(env['CARGO_TARGET_DIR']).mkdir()
+                    if mutation == 'archive': (Path(env['CARGO_HOME']) / 'unexpected.crate').touch()
+                    if mutation == 'source-cache': (Path(env['CARGO_HOME']) / 'registry/src').mkdir(parents=True)
+                    return ''
+                proof = {'tools': TOOL_HASHES, 'versions': {}}
+                with patch('cargo_candidate_graph._fingerprint', side_effect=lambda path: TOOL_HASHES[path.name]), \
+                     patch('cargo_candidate_graph.qualify', return_value=proof), \
+                     patch('cargo_candidate_graph.run_captured', side_effect=native), \
+                     patch('cargo_candidate_graph.read_document') as provider:
+                    with self.assertRaisesRegex(GraphRejected, message): observe(root / 'cargo', root / 'rustc')
+                    provider.assert_not_called()
+
+    def test_invalid_or_unknown_tool_bytes_start_no_process_or_socket(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ('cargo', 'rustc'):
+                path = root / name; path.write_bytes(b'\x7fELFsynthetic-only-' + name.encode()); path.chmod(0o700)
+            linked = root / 'linked'; linked.symlink_to(root / 'cargo')
+            candidates = [('cargo', root / 'rustc'), (root / 'missing', root / 'rustc'),
+                          (linked, root / 'rustc'), (root / 'cargo', root / 'rustc')]
+            for cargo, rustc in candidates:
+                with self.subTest(cargo=cargo), patch('subprocess.run') as process, patch('socket.socket') as sockets:
+                    with self.assertRaises(GraphRejected): observe(cargo, rustc)
+                    process.assert_not_called(); sockets.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

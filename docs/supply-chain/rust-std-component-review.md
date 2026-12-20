@@ -52,10 +52,15 @@ not run the reported tests or acquire artifacts. Rust installer source at commit
 component with no installer dependency resolver. Compiler/linker/runtime remain
 external prerequisites; this is not a selected crates.io SDK graph.
 
+The archive version, full git commit and commit-info fields were subsequently
+read and matched the exact compiler/release. The reader now requires all three
+explicit bindings; changed-field fixtures failed before the check and pass now.
+This correlates content, not the identity of an installed executable.
+
 ## Open boundaries
 
 Before any materialization or build, qualify the exact compiler and target,
-explicitly correlate archive version/full commit, establish applicable advisory
+establish applicable advisory
 coverage, define private data-only destination/integrity checks and prove the
 execution boundary with negative fixtures. Do not query an invented `rust-std`
 crate name and interpret an empty result as toolchain security clearance.

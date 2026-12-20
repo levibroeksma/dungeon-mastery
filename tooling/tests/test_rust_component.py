@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
+COMMIT = '20ddd01716a87c0fcf06ae4752d85a4abc15bcdf'
 
 
 def fixture():
@@ -19,7 +20,9 @@ def fixture():
     top = rc.ARCHIVE_ROOT
     component = rc.COMPONENT
     names = [f'lib/rustlib/{rc.TARGET}/lib/lib{x}-fixture.rlib' for x in ('core','alloc','std','compiler_builtins')]
-    files = {'components': (component+'\n').encode(), 'rust-installer-version': b'3\n',
+    files = {'version':rc.COMPILER.encode(),'git-commit-hash':COMMIT.encode(),
+             'git-commit-info':(COMMIT+'\n20ddd0171\n2026-11-25\n').encode(),
+             'components': (component+'\n').encode(), 'rust-installer-version': b'3\n',
              component+'/manifest.in': ''.join('file:'+name+'\n' for name in names).encode(),
              **{component+'/'+name: b'synthetic never executed library' for name in names}}
     raw = io.BytesIO()
@@ -97,7 +100,7 @@ class RustComponentTests(unittest.TestCase):
 
 
 class ArchiveRejectionTests(unittest.TestCase):
-    def archive(self, extra=None, omitted=None, renamed=None):
+    def archive(self, extra=None, omitted=None, renamed=None, overrides=None):
         import rust_component as rc
         _,_,original=fixture()
         entries=[]
@@ -112,6 +115,8 @@ class ArchiveRejectionTests(unittest.TestCase):
                         row.pax_headers.pop('path',None)
                     body=body.replace(old.split('/',2)[2].encode(),new.split('/',2)[2].encode())
                     row.size=len(body)
+                if overrides and row.name in overrides:
+                    body=overrides[row.name];row.size=len(body)
                 entries.append((row,body))
         raw=io.BytesIO()
         with tarfile.open(fileobj=raw,mode='w:') as out:
@@ -119,6 +124,13 @@ class ArchiveRejectionTests(unittest.TestCase):
             if extra is not None:
                 row,body=extra;out.addfile(row,io.BytesIO(body))
         return gzip.compress(raw.getvalue(),mtime=0)
+
+    def test_compiler_version_full_commit_and_commit_info_must_correlate(self):
+        import rust_component as rc
+        for name,bad in (('version',b'1.100.2'),('git-commit-hash',b'f'*40),
+                         ('git-commit-info',b'unknown release')):
+            with self.subTest(name=name),self.assertRaises(rc.ComponentRejected):
+                rc.inspect_archive(self.archive(overrides={rc.ARCHIVE_ROOT+'/'+name:bad}))
 
     def test_arbitrary_nested_library_layout_is_not_admitted(self):
         import rust_component as rc

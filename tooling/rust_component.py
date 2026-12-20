@@ -18,6 +18,8 @@ from dependency_registry import RejectRedirect
 VERSION = '1.100.1'
 TARGET = 'wasm32-unknown-unknown'
 COMPILER = '1.100.1 (20ddd0171 2026-11-25)'
+RUST_COMMIT = '20ddd01716a87c0fcf06ae4752d85a4abc15bcdf'
+COMMIT_INFO = RUST_COMMIT + '\n20ddd0171\n2026-11-25\n'
 COMPONENT = 'rust-std-' + TARGET
 ARCHIVE_ROOT = 'rust-std-' + VERSION + '-' + TARGET
 RELEASE_ID = 460993504
@@ -116,6 +118,9 @@ def _inspect_archive(body):
             files[relative] = content
     _require(files.get('components') == (COMPONENT + '\n').encode()
              and files.get('rust-installer-version') == b'3\n')
+    _require(files.get('version') == COMPILER.encode()
+             and files.get('git-commit-hash') == RUST_COMMIT.encode()
+             and files.get('git-commit-info') == COMMIT_INFO.encode())
     prefix = COMPONENT + '/lib/rustlib/' + TARGET + '/lib/'
     selected = {name: content for name, content in files.items() if name.startswith(prefix)}
     manifest_name = COMPONENT + '/manifest.in'
@@ -160,7 +165,7 @@ def review_component():
         inspect_metadata(release, manifest, finished)
         inventory = inspect_archive(body)
         return {'status': 'read-only-component-inventory-not-install-approval', 'version': VERSION,
-                'target': TARGET, 'published_at': published.isoformat(), 'checked_at': finished.isoformat(),
+                'target': TARGET, 'compiler_commit': RUST_COMMIT, 'published_at': published.isoformat(), 'checked_at': finished.isoformat(),
                 'manifest_sha256': MANIFEST_SHA256, 'artifact_sha256': ARTIFACT_SHA256,
                 'artifact_url': ARTIFACT_URL, **inventory}
     except ComponentRejected:

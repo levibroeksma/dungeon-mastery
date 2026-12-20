@@ -146,3 +146,10 @@ no filesystem extraction or execution. See the
 Ten new focused cases and373 full local boundary tests pass. The executable
 still reports `read-only-component-inventory-not-install-approval`; this result
 does not remove the existing missing-target CI blocker or complete #25.
+
+Archive version and complete Rust commit are now explicit content bindings:
+`1.100.1 (20ddd0171 2026-11-25)` and
+`20ddd01716a87c0fcf06ae4752d85a4abc15bcdf`, plus exact commit-info fields.
+Three changed-field cases were Red before the check. Eleven focused component
+tests now pass; this still does not qualify any installed compiler or allow a
+sysroot write. Advisory coverage and actual build/runtime proof remain open.

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cargo_metadata_fixture import (
-    FixtureRejected, SparseFixture, qualify, validate_lock, CHECKSUMS, SOURCE,
+    FixtureRejected, SparseFixture, qualify, qualify_age_filtered, validate_lock, CHECKSUMS, SOURCE,
 )
 
 
@@ -26,6 +26,16 @@ def valid_lock():
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_filtered_qualification_keeps_default_lock_contract_and_starts_no_unknown_tools(self):
+        original = valid_lock(); old = original.replace(b'1.1.0', b'1.0.0')
+        validate_lock(original)
+        with self.assertRaises(FixtureRejected): validate_lock(old)
+        validate_lock(old, leaf_version='1.0.0')
+        with self.assertRaises(FixtureRejected): validate_lock(original, leaf_version='1.0.0')
+        with patch('cargo_metadata_fixture.run_captured') as process, patch('cargo_metadata_fixture.SparseFixture') as server:
+            with self.assertRaises(FixtureRejected): qualify_age_filtered(Path('/missing/cargo'), Path('/missing/rustc'))
+            process.assert_not_called(); server.assert_not_called()
+
     def test_invalid_tools_start_no_process_or_server(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)

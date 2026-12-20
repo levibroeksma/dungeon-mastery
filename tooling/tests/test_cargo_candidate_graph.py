@@ -1,6 +1,9 @@
 """Candidate graph boundaries; discovery never starts Cargo or fetches providers."""
 from copy import deepcopy
+from contextlib import redirect_stdout, nullcontext
+from datetime import datetime, timedelta, timezone
 import http.client
+from io import StringIO
 import json
 from pathlib import Path
 import sys
@@ -113,6 +116,24 @@ class LockTests(unittest.TestCase):
 
 
 class GatewayTests(unittest.TestCase):
+    def test_age_hints_filter_served_rows_but_keep_canonical_bytes_and_check_sources_first(self):
+        now = datetime.now(timezone.utc)
+        old = json.loads(index()); old['pubtime'] = (now - timedelta(hours=49)).isoformat()
+        recent = dict(old, vers='0.9.1', pubtime=(now - timedelta(hours=1)).isoformat())
+        old_bytes = (json.dumps(old) + '\n').encode()
+        body = old_bytes + (json.dumps(recent) + '\n').encode()
+        with patch('cargo_candidate_graph.read_document', return_value=body):
+            with MetadataGateway() as gateway:
+                self.assertEqual(request(gateway, '/index/wo/rk/worker'), (200, old_bytes))
+                self.assertEqual(gateway.indexes['worker'], body)
+                self.assertEqual([d['version'] for d in gateway.check()['pruned_index_versions']], ['0.9.1'])
+        recent['deps'] = [{'name': 'other', 'req': '^1', 'registry': 'https://outside.invalid/index'}]
+        body = old_bytes + (json.dumps(recent) + '\n').encode()
+        with patch('cargo_candidate_graph.read_document', return_value=body):
+            with MetadataGateway() as gateway:
+                self.assertEqual(request(gateway, '/index/wo/rk/worker'), (403, b''))
+                with self.assertRaises(GraphRejected): gateway.check()
+
     def test_first_failure_is_retained_after_a_later_valid_index(self):
         with patch('cargo_candidate_graph.read_document', side_effect=[b'not json', index('worker-macros')]):
             with MetadataGateway() as gateway:
@@ -212,7 +233,7 @@ class NativeBoundaryTests(unittest.TestCase):
         for mutation, message in (('missing-lock', 'lock output'), ('manifest', 'changed inputs'),
                 ('marker', 'unexpected project output'), ('extra-file', 'unexpected project output'),
                 ('target', 'artifact/build output'), ('archive', 'artifact/build output'),
-                ('source-cache', 'artifact/build output')):
+                ('source-cache', 'artifact/build output'), ('pruning-progress', 'missing observed index')):
             with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 for name in ('cargo', 'rustc'):
@@ -231,13 +252,26 @@ class NativeBoundaryTests(unittest.TestCase):
                     if mutation == 'archive': (Path(env['CARGO_HOME']) / 'unexpected.crate').touch()
                     if mutation == 'source-cache': (Path(env['CARGO_HOME']) / 'registry/src').mkdir(parents=True)
                     return ''
-                proof = {'tools': TOOL_HASHES, 'versions': {}}
+                proof = {'tools': TOOL_HASHES, 'versions': {},
+                    'profile': 'synthetic-cargo-generate-lockfile-age-filtered-only',
+                    'leaf_version': '1.0.0', 'excluded_versions': ['1.1.0']}
+                stats = {'requests': 0, 'artifact_requests': 0, 'index_packages': 0,
+                    'index_bytes': 0, 'served_bytes': 0,
+                    'pruned_index_versions': [{'synthetic': 'x' * 1000}] * 10000}
+                capture = StringIO()
+                progress = (patch('cargo_candidate_graph.MetadataGateway.check', return_value=stats)
+                            if mutation == 'pruning-progress' else nullcontext())
                 with patch('cargo_candidate_graph._fingerprint', side_effect=lambda path: TOOL_HASHES[path.name]), \
                      patch('cargo_candidate_graph.qualify', return_value=proof), \
                      patch('cargo_candidate_graph.run_captured', side_effect=native), \
-                     patch('cargo_candidate_graph.read_document') as provider:
+                     patch('cargo_candidate_graph.read_document') as provider, progress, redirect_stdout(capture):
                     with self.assertRaisesRegex(GraphRejected, message): observe(root / 'cargo', root / 'rustc')
                     provider.assert_not_called()
+                if mutation == 'pruning-progress':
+                    self.assertLess(len(capture.getvalue().encode()), 2048)
+                    summary = json.loads(capture.getvalue())
+                    self.assertEqual(summary['http']['pruned_index_versions_count'], 10000)
+                    self.assertNotIn('pruned_index_versions', summary['http'])
 
     def test_invalid_or_unknown_tool_bytes_start_no_process_or_socket(self):
         with tempfile.TemporaryDirectory() as temporary:

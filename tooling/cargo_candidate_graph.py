@@ -14,9 +14,9 @@ import time
 import tomllib
 from urllib.parse import urlsplit
 
-from cargo_metadata_fixture import _tools, _fingerprint, qualify, FixtureRejected
+from cargo_metadata_fixture import _tools, _fingerprint, qualify_age_filtered as qualify, FixtureRejected
 from cargo_sparse_metadata import (read_document, read_index, index_endpoint,
-                                   correlate_candidate, SparseRejected, index_byte_limit)
+                                   correlate_candidate, SparseRejected, index_byte_limit, filter_recent_index)
 from dependency_json import loads as read_json
 from dependency_metadata import validate_exact_candidate, validate_check_clock
 from dependency_registry import metadata_endpoint
@@ -195,6 +195,8 @@ class MetadataGateway:
     def __init__(self, *, deadline=None):
         self.deadline = time.monotonic() + BUDGET if deadline is None else deadline
         self.indexes = {}; self.requests = self.artifact_requests = self.served_bytes = 0
+        self.served_indexes = {}; self.pruned = []
+        self.selection_time = validate_check_clock(datetime.now(timezone.utc))
         self.index_bytes = 0; self.failed = False; self.failure = 'request'; self.first_failure = None
 
     def reject(self):
@@ -228,16 +230,18 @@ class MetadataGateway:
             self.failure = 'canonical index ' + package
             body = read_document(endpoint)
             _check_index_sources(body, package)
+            served, excluded = filter_recent_index(body, package, self.selection_time)
             self.index_bytes += len(body); self.indexes[package] = body
+            self.served_indexes[package] = served; self.pruned.extend(excluded)
         self.failure = 'request'
-        return self.indexes[package]
+        return self.served_indexes[package]
 
     def check(self):
         _remaining(self.deadline)
         _require(not self.failed and self.artifact_requests == 0, 'gateway ' + (self.first_failure or self.failure))
         return {'requests': self.requests, 'artifact_requests': self.artifact_requests,
                 'index_packages': len(self.indexes), 'index_bytes': self.index_bytes,
-                'served_bytes': self.served_bytes}
+                'served_bytes': self.served_bytes, 'pruned_index_versions': self.pruned}
 
     def __exit__(self, *args):
         self.server.shutdown(); self.server.server_close(); self.thread.join(timeout=3)
@@ -263,7 +267,10 @@ def observe(cargo, rustc):
         hashes = {name: _fingerprint(path) for name, path in tools.items()}
         _require(hashes == TOOL_HASHES, 'unreviewed provided tool bytes')
         stage = 'closed qualification'; qualification = qualify(cargo, rustc)
-        _require(qualification['tools'] == hashes, stage)
+        _require(qualification['tools'] == hashes
+                 and qualification.get('profile') == 'synthetic-cargo-generate-lockfile-age-filtered-only'
+                 and qualification.get('leaf_version') == '1.0.0'
+                 and qualification.get('excluded_versions') == ['1.1.0'], stage)
         with tempfile.TemporaryDirectory(prefix='dm-sdk-metadata-') as temp:
             base = Path(temp); work = base / 'project'; work.mkdir()
             for ancestor in (work, *work.parents):
@@ -300,12 +307,19 @@ def observe(cargo, rustc):
                     'unexpected project output')
                 _require(not (base / 'target').exists() and not any(cargo_home.rglob('*.crate'))
                     and not any((cargo_home / 'registry' / n).exists() for n in ('cache', 'src')), 'artifact/build output')
-                print(json.dumps({'profile': 'observed-sdk-lock-only-not-corroboration',
+                stats = gateway.check()
+                progress_http = {key: stats[key] for key in
+                    ('requests', 'artifact_requests', 'index_packages', 'index_bytes', 'served_bytes')}
+                progress_http['pruned_index_versions_count'] = len(stats['pruned_index_versions'])
+                progress_line = json.dumps({'profile': 'observed-sdk-lock-only-not-corroboration',
                     'registry_records': len(graph) - 1, 'tools': hashes,
                     'manifest_sha256': hashlib.sha256(MANIFEST).hexdigest(),
                     'lock_sha256': hashlib.sha256(lock).hexdigest(),
-                    'http': gateway.check(), 'build_marker_absent': True}, sort_keys=True), flush=True)
-                candidates = []; report_bytes = 0
+                    'http': progress_http, 'build_marker_absent': True}, sort_keys=True)
+                emitted_bytes = len(progress_line.encode()) + 1
+                _require(emitted_bytes <= MAX_REPORT, 'progress report budget')
+                print(progress_line, flush=True)
+                candidates = []; report_bytes = 0; last_checked = gateway.selection_time
                 for record in graph:
                     name, version = record['package'], record['version']
                     if name == ROOT:
@@ -315,8 +329,10 @@ def observe(cargo, rustc):
                     endpoint = metadata_endpoint('cargo', name, version)
                     api = read_document(endpoint); _remaining(deadline)
                     deps = read_document(endpoint + '/dependencies'); _remaining(deadline)
+                    checked = validate_check_clock(datetime.now(timezone.utc))
+                    _require(checked >= last_checked, 'clock'); last_checked = checked
                     candidate = correlate_candidate(name, version, gateway.indexes[name], read_json(api),
-                        read_json(deps), validate_check_clock(datetime.now(timezone.utc)))
+                        read_json(deps), checked)
                     _require(candidate['checksum'] == record['checksum'], 'lock/API checksum drift')
                     declared = {d['package'] for d in candidate['dependencies']}
                     _require(all(d['package'] in declared for d in record['dependencies']), 'undeclared lock edge')
@@ -325,14 +341,15 @@ def observe(cargo, rustc):
                                           (endpoint, api), (endpoint + '/dependencies', deps))]
                     report_bytes += len(json.dumps(candidate).encode())
                     _require(report_bytes <= MAX_REPORT, 'report budget'); candidates.append(candidate)
-                finished = validate_check_clock(datetime.now(timezone.utc)); _require(finished >= started, 'clock')
+                finished = validate_check_clock(datetime.now(timezone.utc)); _require(finished >= last_checked >= started, 'clock')
                 _require(all(_fingerprint(path) == hashes[name] for name, path in tools.items()), 'changed tools')
                 report = {'profile': 'observed-sdk-lock-and-metadata-not-install-approval',
                     'started_at': started.isoformat(), 'checked_at': finished.isoformat(), 'tools': hashes,
                     'versions': qualification['versions'], 'manifest_sha256': hashlib.sha256(MANIFEST).hexdigest(),
+                    'selection_qualification': qualification['profile'],
                     'lock_sha256': hashlib.sha256(lock).hexdigest(), 'lockfile': lock.decode(),
                     'graph': graph, 'candidates': candidates, 'http': gateway.check(), 'build_marker_absent': True}
-                _require(len(json.dumps(report).encode()) <= MAX_REPORT, 'report budget')
+                _require(len(json.dumps(report).encode()) + 1 + emitted_bytes <= MAX_REPORT, 'report budget')
                 return report
     except GraphRejected:
         raise

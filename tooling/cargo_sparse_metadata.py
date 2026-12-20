@@ -10,7 +10,8 @@ from urllib.parse import unquote
 from urllib.request import Request, build_opener
 
 from dependency_json import loads as read_json
-from dependency_metadata import validate_exact_candidate, validate_cargo_version, validate_check_clock
+from dependency_metadata import (validate_exact_candidate, validate_cargo_version, validate_check_clock,
+                                 validate_publication_time, MetadataRejected)
 from dependency_registry import RejectRedirect, metadata_endpoint
 
 MAX_INDEX_BYTES = 4 * 1024 * 1024
@@ -135,6 +136,30 @@ def read_index(body, package):
         raise
     except (ValueError, TypeError, KeyError, RecursionError):
         raise SparseRejected('Malformed or unsupported Cargo sparse index') from None
+
+
+def filter_recent_index(body, package, checked):
+    """Conservative selection hints only; selected exact APIs must still prove age."""
+    try:
+        checked = validate_check_clock(checked)
+        rows = read_index(body, package)
+        retained = []; excluded = []
+        for line, (version, row) in zip(body.splitlines(keepends=True), rows.items()):
+            try:
+                validate_publication_time(row.get('pubtime'), checked)
+            except MetadataRejected as error:
+                if str(error) == 'Selected version is younger than 48 elapsed hours':
+                    excluded.append({'package': package, 'version': version,
+                        'index_pubtime': row['pubtime'], 'hint_checked_at': checked.isoformat()})
+                    continue
+                # Unknown/future/malformed hints never establish eligibility.
+                # Retained candidates still face the independent exact API check.
+            retained.append(line)
+        return b''.join(retained), excluded
+    except SparseRejected:
+        raise
+    except (ValueError, TypeError, KeyError, RecursionError):
+        raise SparseRejected('Cargo index selection hint unavailable') from None
 
 
 def _dependency(row, *, api=False, version_id=None):

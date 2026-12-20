@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cargo_sparse_metadata import (
     SparseRejected, index_endpoint, read_index, correlate_candidate, fetch_candidate,
     read_document, MAX_INDEX_BYTES,
+    filter_recent_index,
 )
 
 NOW = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
@@ -48,6 +49,27 @@ def ndjson(row):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_recent_index_hints_prune_only_known_young_rows_and_never_admit(self):
+        original, api, deps = documents()
+        values = [(NOW - timedelta(hours=49)).isoformat(), (NOW - timedelta(hours=48)).isoformat(),
+                  (NOW - timedelta(hours=1)).isoformat(), None, 'invalid',
+                  (NOW + timedelta(hours=1)).isoformat()]
+        rows = []
+        for i, value in enumerate(values):
+            row = dict(original, vers='0.9.' + str(i))
+            if value is not None: row['pubtime'] = value
+            rows.append(row)
+        body = b''.join(ndjson(row) for row in rows)
+        served, excluded = filter_recent_index(body, 'worker', NOW)
+        self.assertEqual(served, b''.join(ndjson(row) for i, row in enumerate(rows) if i != 2))
+        self.assertEqual([item['version'] for item in excluded], ['0.9.2'])
+        row = dict(original, pubtime=(NOW - timedelta(days=10)).isoformat())
+        served, excluded = filter_recent_index(ndjson(row), 'worker', NOW)
+        self.assertEqual(excluded, [])
+        api['version']['created_at'] = (NOW - timedelta(hours=1)).isoformat()
+        with self.assertRaises(SparseRejected):
+            correlate_candidate('worker', '0.9.0', served, api, deps, NOW)
+
     def test_api_omitted_alias_is_preserved_as_index_only_and_ambiguity_blocks(self):
         row, api, deps = documents()
         deps['dependencies'][0].pop('explicit_name_in_toml')

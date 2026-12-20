@@ -116,3 +116,14 @@ Real SDK metadata resolution needs its own bounded source/graph profile; package
 acquisition, advisory review, installation and Worker build/runtime remain open.
 An unavailable network/socket/tool or protocol mismatch fails closed; retain
 diagnostics without acquiring tools/artifacts or a fallback.
+
+## Separate recent-index filtering qualification
+
+The original `qualify` and CLI remain the unfiltered leaf1.1.0 case. A separate
+fixed `qualify_age_filtered` case uses first-party49h/1h timestamp hints, serves
+only leaf1.0.0 and requires actual Cargo to choose exactly that compatible older
+version, with the same no-artifact/output invariants. The SDK observer requires
+this specific profile/leaf/exclusion result before its new selection mode. Unit
+coverage preserves the original default contract and rejects unknown tools;
+actual filtered native proof remains pending explicit CI. This is a synthetic
+selection proof, never real package publication or installation clearance.

@@ -1,5 +1,6 @@
 """Qualify one provided Cargo generate-lockfile operation using synthetic metadata."""
 import argparse
+from datetime import datetime, timedelta, timezone
 import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -14,6 +15,7 @@ import tomllib
 from urllib.parse import urlsplit
 
 from native_process import NativeProcessRejected, run_captured
+from cargo_sparse_metadata import filter_recent_index
 
 SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
 NAMES = tuple('metadata-fixture-' + suffix for suffix in
@@ -181,9 +183,10 @@ class SparseFixture:
         _require(not self.thread.is_alive(), 'Fixture server cleanup failed')
 
 
-def validate_lock(body):
+def validate_lock(body, *, leaf_version='1.1.0'):
     """Accept only the exact synthetic lock inventory and dependency edges."""
     try:
+        _require(leaf_version in ('1.1.0', '1.0.0'), 'Unsupported synthetic leaf version')
         _require(isinstance(body, bytes) and len(body) <= MAX_BYTES, 'Lock exceeds bound')
         document = tomllib.loads(body.decode('utf-8'))
         _require(set(document) == {'version', 'package'} and document['version'] in (3, 4),
@@ -199,7 +202,7 @@ def validate_lock(body):
             _require(name not in seen and name in (*NAMES, ROOT), 'Unexpected lock identity')
             seen.add(name)
             expected = {'name': name, 'version': '0.0.0' if name == ROOT else
-                        ('1.1.0' if name.endswith('-leaf') else '1.0.0')}
+                        (leaf_version if name.endswith('-leaf') else '1.0.0')}
             if name != ROOT:
                 expected.update(source=SOURCE, checksum=CHECKSUMS[name])
             edges = expected_edges.get(name, set())
@@ -251,7 +254,7 @@ def _fingerprint(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def qualify(cargo, rustc):
+def _qualify(cargo, rustc, *, age_filter):
     """Explicit native proof only; does not authorize any real SDK graph resolution."""
     try:
         _require(platform.system() == 'Linux', 'Only provided physical Linux tools are supported')
@@ -267,6 +270,18 @@ def qualify(cargo, rustc):
                          'Ancestor Cargo configuration rejected')
             home = base / 'home'; home.mkdir(); cargo_home = base / 'cargo-home'; cargo_home.mkdir()
             with SparseFixture() as fixture:
+                excluded = []
+                if age_filter:
+                    checked = datetime.now(timezone.utc)
+                    index_path = _index_path('metadata-fixture-leaf')
+                    rows = [json.loads(line) for line in fixture.documents[index_path].splitlines()]
+                    for row in rows:
+                        row['pubtime'] = (checked - timedelta(hours=49 if row['vers'] == '1.0.0' else 1)).isoformat()
+                    original = b''.join((json.dumps(row) + '\n').encode() for row in rows)
+                    filtered, rejected = filter_recent_index(original, 'metadata-fixture-leaf', checked)
+                    excluded = [row['version'] for row in rejected]
+                    _require(excluded == ['1.1.0'] and len(filtered) <= MAX_RESPONSE, 'Synthetic filter mismatch')
+                    fixture.documents[index_path] = filtered
                 config = ('[source.crates-io]\nreplace-with = "fixture"\n[source.fixture]\n'
                           f'registry = "sparse+{fixture.origin}/index/"\n'
                           '[http]\n' + f'proxy = "{fixture.origin}"\n'
@@ -291,7 +306,8 @@ def qualify(cargo, rustc):
                     _run([str(tools['cargo']), 'generate-lockfile', '--manifest-path', str(work / 'Cargo.toml')], work, env)
                 finally:
                     fixture.check()
-                packages = validate_lock(_read(work / 'Cargo.lock'))
+                leaf_version = '1.0.0' if age_filter else '1.1.0'
+                packages = validate_lock(_read(work / 'Cargo.lock'), leaf_version=leaf_version)
                 _require(all(_read(work / name) == body for name, body in inputs.items()), 'Fixture inputs changed')
                 actual = {path.relative_to(work).as_posix() for path in work.rglob('*') if not path.is_dir()}
                 _require(actual == set(inputs) | {'Cargo.lock'} and not any(path.is_symlink() for path in work.rglob('*')),
@@ -303,7 +319,10 @@ def qualify(cargo, rustc):
                 _require(set(http['paths']) == set(fixture.documents), 'Incomplete synthetic index observation')
                 _require(all(_fingerprint(path) == fingerprints[name] for name, path in tools.items()),
                          'Provided tool bytes changed during qualification')
-                return {'profile': 'synthetic-cargo-generate-lockfile-only', 'versions': versions,
+                profile = ('synthetic-cargo-generate-lockfile-age-filtered-only' if age_filter
+                           else 'synthetic-cargo-generate-lockfile-only')
+                return {'profile': profile, 'versions': versions,
+                        'leaf_version': leaf_version, 'excluded_versions': excluded,
                         'tools': fingerprints,
                         'packages': packages, 'lock_sha256': hashlib.sha256(_read(work / 'Cargo.lock')).hexdigest(),
                         'http': http, 'build_marker_absent': True}
@@ -311,6 +330,16 @@ def qualify(cargo, rustc):
         raise
     except (OSError, ValueError, TypeError):
         raise FixtureRejected('Provided physical tool or fixture unavailable') from None
+
+
+def qualify(cargo, rustc):
+    """Original fixed unfiltered case; not general SDK resolution authority."""
+    return _qualify(cargo, rustc, age_filter=False)
+
+
+def qualify_age_filtered(cargo, rustc):
+    """Separate fixed case: provided Cargo must select older leaf after pruning."""
+    return _qualify(cargo, rustc, age_filter=True)
 
 
 def main():

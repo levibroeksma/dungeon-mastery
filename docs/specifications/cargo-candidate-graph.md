@@ -150,3 +150,55 @@ present in the index. See the bounded reader's provenance correction. The whole
 job failed and target/later stages were skipped; no complete SDK candidate or
 installation was accepted. The native observation must pass again with all
 selected metadata corroborated before a stronger result is claimed.
+
+## Recent-version selection before re-observation
+
+Run50643846271/job156269887794/head3da1d046259c5eadcb9bb1ffe8f9c9c96f162781
+passed401 boundaries/security/qualification/native core and reproduced the same
+81-record lock with zero artifacts. API corroboration reached smallvec1.16.7,
+published2026-12-19T09:16:56.249534Z: it was genuinely under48h. Do not install
+it, bypass its age check or disguise it as a source/schema failure.
+
+New bounded selection mode: after validating ALL raw index rows/sources, omit
+only rows whose canonical index pubtime is a valid explicit timestamp known
+under48h at the real frozen selection time. This optional field is a conservative
+selection HINT, not admission evidence. Missing/malformed/future hints do not
+prove age and are not eligible for this pruning rule; any selected record still
+must pass its precise exact-version API timestamp and all correlation checks.
+Keep original canonical bytes/hashes for API corroboration, expose separately
+served bytes/exclusion hints, and preserve each retained raw row unchanged.
+Do not fabricate versions, change requirements or add a transitive direct pin.
+Cargo remains the resolver for unchanged exact worker+worker-macros root pins.
+
+Before the actual SDK run, a separate fixed synthetic native qualification must
+prove that removing only the recent leaf1.1.0 record makes the same generate-
+lockfile command choose old leaf1.0.0 within ^1.0, without any artifacts/builds.
+The existing unfiltered qualification/CLI remains unchanged by default. Neither
+synthetic case is a real package age/advisory approval. The observer accepts
+only the explicit filtered-qualification profile before using this selection
+mode. Its final report lists pruning hints separately; selected APIs must all
+meet real48h, and explicit alias contradictions/ambiguity still reject.
+
+Assertions before native proof:49h survives/1h prunes, exact48h survives,
+missing/invalid/future hints do not grant age; an old-looking index hint cannot
+make a young API pass; default qualification still expects leaf1.1.0 and the
+new fixed qualifier expects1.0.0. No install/update/rustup command is added.
+
+Selection boundary tests were initially Red with the new helper/qualification
+interfaces absent. Thirty focused Cargo cases now pass: raw retained rows stay
+byte-identical; source validation happens before pruning, even when an unsafe
+row is recent; a ten-day-old hint cannot admit a one-hour-old API version.
+The native observer requires the separate fixed filtered profile, leaf1.0.0
+and exactly excluded leaf1.1.0 before processing the real SDK. The unfiltered
+CLI/default still validates leaf1.1.0. No mocked positive native result is used.
+Actual filtered qualification and all-selected SDK corroboration remain pending
+until the next explicit CI run. Original index bytes are retained for source
+hash/API checks; served bytes and pruning hints are separate observations.
+
+An independent static review found no age/source bypass and identified that the
+progress line could include all growing pruning hints before the final output
+cap. A mocked NEGATIVE observer case was Red with10190577 emitted bytes. Progress
+now exposes fixed counters/pruned-count only; both stdout records together are
+checked against8MiB. The same blocked test emits under2KiB and never reads a
+candidate API. Final detailed hints remain bounded with the full report. All30
+focused Cargo cases pass; none of these mocked cases is native evidence.

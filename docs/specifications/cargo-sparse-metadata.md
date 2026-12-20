@@ -130,3 +130,13 @@ All ten focused reader cases pass. The real bytes1.12.2 lookup passed again at
 `776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c`;
 its four dependency aliases are truthfully labeled index-only. This remains
 metadata correlation, not an SDK build/install or advisory result.
+
+## Recent-index selection hints
+
+`filter_recent_index` is a separate pure selection helper. Only the shared
+predicate's known-under48h outcome omits a raw row; unknown/future/invalid hints
+never count as age evidence. Retained raw row bytes are unchanged. The actual
+selected API's precise timestamp still must pass48h, even if its index hint
+looks old. This helper has no install or native command entry point. The SDK
+observer alone uses it after every raw source/schema has been checked, and only
+after a fixed filtered native qualification. See the candidate-graph specification.

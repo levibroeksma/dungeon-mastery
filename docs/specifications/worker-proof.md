@@ -199,3 +199,22 @@ The bootstrap binding passed with fixed inputs and rejected either changed file
 in a disposable copy. Current architecture inspection owns one manifest/two Rust
 source files and reports no findings; this is direct-declaration/source-size
 coverage, not Rust semantic or transitive-package analysis.
+
+## Post-parent merge and candidate source preparation
+
+The owner merged #82 into main as`d4b7fd65fdced9e807e7cd1741d60c5337e477e0`
+on2026-12-20T10:58:55Z. GitHub actually retargeted #83 to main and removed the
+parent work head. Existing signed branch-update commit
+`af2a45423b9345ce988d97c8a1981e92107743e9` incorporates that main revision;
+its author is the verified project identity, committer web-flow and signature
+verified. The coordinator fast-forwarded the clean owned worktree; no rewritten
+child history, duplicate implementation or autonomous merge was needed. #83
+remains draft because its actual Worker/target/runtime criteria are unfinished.
+
+The [candidate metadata reader](cargo-sparse-metadata.md) now correlates one
+canonical index record and exact API version/dependencies, retaining range, v2
+feature and target declarations. Its real worker0.9.0 lookup is source evidence
+only; the complete SDK graph and actual execution profile remain unsupported.
+The [Rust advisory scope review](../supply-chain/rust-toolchain-advisory-scope.md)
+records current official source bindings and namespace/platform caveats without
+pretending that the finite research inventory establishes advisory clearance.

@@ -1,0 +1,91 @@
+# Cargo sparse-index and API candidate metadata
+
+Status: specified internal #25 implementation in draft PR #83.
+Source authorization: the accepted dependency policy requires metadata-only
+graph preparation before SDK acquisition. Parent #82 was human-merged into main
+as `d4b7fd65fdced9e807e7cd1741d60c5337e477e0`; actual #83 retargeted to main
+and incorporated that revision as signed merge `af2a45423b9345ce988d97c8a1981e92107743e9`.
+
+## Goal and scope
+
+Read one exact Cargo candidate from the canonical sparse index and corroborate
+its identity/checksum, publication age, features and dependency declarations
+against the exact crates.io version and dependencies endpoints. Preserve range,
+optional, build/dev, target and feature declarations as data. Do not evaluate
+Cargo resolution or claim a complete selected graph, supported build profile,
+advisory clearance, artifact review or installation permission.
+
+The current shared exact-only gate remains unchanged. This separate reader
+prepares inputs for later proven metadata-only resolution. It never downloads
+crate archives, invokes Cargo, writes a lock, extracts or executes packages.
+The existing closed Cargo fixture proves only its own synthetic operation.
+
+## Acceptance criteria
+
+| Condition | Observable result | Verification |
+| --- | --- | --- |
+| Invalid name/version or endpoint substitution | Reject before network access | Boundary tests |
+| Canonical index response | Bounded strict NDJSON, unique version identities; select exact record | Parser tests |
+| Redirect, encoding, duplicate headers, Link, wrong media/status/URL/length, oversized response | Reject with fixed diagnostics | Transport doubles |
+| Index/API name, version, checksum, yank, features or dependencies differ | Reject; no partial candidate evidence | Changed-field tests |
+| Features v2, ranges, optional/build/dev/target and aliases | Preserve and correlate declarations; no resolver/target-evaluation claim | Positive synthetic fixtures |
+| Too young/future/missing publication or backward clock | Reject using shared real-UTC ≥48h predicate | Boundary tests and live reader |
+| Successful explicit lookup | Emit source/hash/time and normalized metadata only; no command/artifact/install API | Source review and actual SDK read |
+
+## Implementation and verification plan
+
+Write failing public-interface tests before the standard-library reader. Fixed
+canonical HTTPS endpoints only, no arbitrary URLs, inherited auth headers or
+redirects. Native proxy/CA behavior follows the existing registry client; it is
+not an OS network sandbox. Index limit4MiB,4096 versions and128KiB per line;
+API responses2MiB; at most256 declarations,512 feature names and512 values per feature. No pagination
+or unknown dependency/selected-index schema is silently accepted.
+
+The exact version API provides the explicit publication instant and checksum;
+its positive version ID binds every dependency row. Index `features` and
+`features2` merge only without duplicate names. The API must provide the same
+sets. Declaration order is irrelevant; duplicates are rejected. `registry` may
+only be absent/null or the canonical crates.io git-index URL. Unsupported
+artifact/binary dependency forms and unknown fields fail closed. Inert minimum
+Rust/version/link metadata is reported, without compiler/ABI qualification.
+
+CLI: `python3 tooling/cargo_sparse_metadata.py worker 0.9.0`. Test discovery uses
+only synthetic documents and transport doubles; no network or native execution.
+Actual live candidate lookup is explicit and uses the real clock. No fixture
+clock or cached report is an installation permit.
+
+Dependencies, migrations, resources, cost and flags: none. Python standard library
+and existing pure JSON/metadata predicates only. PR remains draft; human review
+and all actual SDK/Worker criteria remain open.
+
+## Evidence and review
+
+Pre-implementation read-only observation: worker0.9.0 is version ID3791764,
+published2026-11-11T23:44:05.241001Z. Its193736-byte index contained59 versions;
+selected schema v2 splits axum/timezone features into `features2`. API reports28
+dependency rows. This establishes schema facts only, not reader success or a graph.
+Red/Green and actual reader evidence follow after implementation.
+
+Actual Red: focused discovery failed with `ModuleNotFoundError` before the
+reader existed. All eight focused cases now pass, including16 distinct
+correlation drifts and the shared48h/47h59 predicates with synthetic clocks. No mocked read counts
+as real source evidence. Explicit live reader succeeded at
+2026-12-20T11:25:25.934290Z for worker0.9.0: version ID3791764,28 declarations,
+six feature names, index SHA-256
+`4ad82f7e2c75cadf6c80146eabc9a8173800461dc677b897fb79dc3fe815f2cc`,
+checksum `1d055db1ea6baa6c329730897f63ff7b6ac93c46a9f053804e497e5960eb98e3`.
+Publication is2026-11-11T23:44:05.241001Z. Exactly three canonical metadata
+endpoints were read; no artifact or native process interface exists in the reader.
+This is one candidate, not a resolved SDK graph or feature/target selection.
+
+Independent read-only source review reran the original seven cases and found
+no blocker for the single-candidate role. It identified Python MIME parsing
+accepting an absent Content-Type as text/plain. A new missing-header case was
+Red before requiring exactly one explicit Content-Type; all eight cases then
+passed, including valid canonical responses and archive/foreign-source rejection
+before opening a connection. Minimum Rust/links remain index-declared data,
+without an API-correlated compiler qualification claim.
+
+The stricter explicit-header reader passed a fresh real lookup again at
+2026-12-20T11:29:20.263292+00:00, still28 declarations/six features and the same
+selected version/checksum. This remains metadata-only evidence.

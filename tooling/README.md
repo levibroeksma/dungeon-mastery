@@ -76,3 +76,9 @@ WASM standard-library gzip component. Fresh literal-bound release/manifest/age
 checks precede artifact acquisition, then exact bytes precede bounded in-memory
 inventory. It cannot extract/install files, start tools or authorize a build.
 See [evidence and open boundaries](../docs/supply-chain/rust-std-component-review.md).
+
+For explicit read-only Cargo candidate research,
+`python3 tooling/cargo_sparse_metadata.py worker 0.9.0` correlates canonical
+sparse-index/API metadata, including v2 features, ranges and target/build/dev
+declarations. It never resolves a graph, invokes Cargo or grants package install
+authority. See [the bounded specification](../docs/specifications/cargo-sparse-metadata.md).

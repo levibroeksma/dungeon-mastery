@@ -36,6 +36,16 @@ TOOL_HASHES = {'cargo': 'f5feea24962b670205ff7e8d9d465e4a2444f8e5b741beb063d3060
               'rustc': '4b5fa0c9e8728ad557ac46724cfeee63b8e5849dd3c3e93f9f21ff32967730df'}
 MANIFEST = (f'[package]\nname="{ROOT}"\nversion="0.0.0"\nedition="2021"\n'
             '[dependencies]\nworker="=0.9.0"\nworker-macros="=0.9.0"\n').encode()
+WORKSPACE_API = 'dungeon-mastery-api'
+WORKSPACE_CORE = 'dungeon-mastery-domain'
+WORKSPACE_MANIFESTS = {
+    'Cargo.toml': b'[workspace]\nmembers = ["apps/api", "crates/domain"]\nresolver = "2"\n',
+    'crates/domain/Cargo.toml': b'[package]\nname = "dungeon-mastery-domain"\nversion = "0.0.0"\nedition = "2021"\n',
+    'apps/api/Cargo.toml': b'[package]\nname = "dungeon-mastery-api"\nversion = "0.0.0"\nedition = "2021"\n'
+        b'[lib]\ncrate-type = ["cdylib"]\n[dependencies]\n'
+        b'dungeon-mastery-domain = { path = "../../crates/domain" }\n'
+        b'worker = "=0.9.0"\nworker-macros = "=0.9.0"\n',
+}
 RESERVED = {22, 8000, 8001, 8080, 8081, 8082, 8083, 8085, 9222, 31460, 50002}
 
 
@@ -73,23 +83,28 @@ def _check_index_sources(body, package):
                 index_endpoint(dep['package'])
 
 
-def parse_lock(body):
+def parse_lock(body, *, workspace=False):
     """Structural Cargo observation, without reimplementing semver/feature resolution."""
     try:
+        _require(type(workspace) is bool, 'workspace profile')
+        root_name = WORKSPACE_API if workspace else ROOT
+        local_names = {WORKSPACE_API, WORKSPACE_CORE} if workspace else {ROOT}
+        root = (root_name, '0.0.0')
         _require(type(body) is bytes and len(body) <= MAX_LOCK, 'lock size')
         doc = tomllib.loads(body.decode('utf-8'))
         _require(doc.keys() == {'version', 'package'} and type(doc['version']) is int
                  and doc['version'] in (3, 4), 'lock format')
         rows = doc['package']; records = {}; by_name = {}
-        _require(type(rows) is list and 3 <= len(rows) <= MAX_PACKAGES + 1, 'lock inventory')
+        _require(type(rows) is list and len(local_names) + 2 <= len(rows) <= MAX_PACKAGES + len(local_names), 'lock inventory')
         for row in rows:
             _require(type(row) is dict and row.keys() <= {'name', 'version', 'source', 'checksum', 'dependencies'}, 'lock schema')
             name, version = row['name'], row['version']
             index_endpoint(name); validate_exact_candidate(name, version)
             identity = (name, version)
             _require(identity not in records, 'duplicate lock identity')
-            if name == ROOT:
-                _require(version == '0.0.0' and row.keys() == {'name', 'version', 'dependencies'}, 'root identity')
+            if name in local_names:
+                expected_keys = {'name', 'version', 'dependencies'} if name == root_name else {'name', 'version'}
+                _require(version == '0.0.0' and row.keys() == expected_keys, 'local identity')
                 checksum = None
             else:
                 checksum = row.get('checksum')
@@ -99,7 +114,7 @@ def parse_lock(body):
             _require(type(refs) is list and len(refs) <= MAX_PACKAGES, 'lock references')
             records[identity] = {'package': name, 'version': version, 'checksum': checksum, 'dependencies': refs}
             by_name.setdefault(name, []).append(identity)
-        root = (ROOT, '0.0.0'); _require(root in records, 'root missing')
+        _require(root in records and all((n, '0.0.0') in records for n in local_names), 'local member missing')
         for identity, record in records.items():
             edges = []
             for ref in record['dependencies']:
@@ -110,12 +125,15 @@ def parse_lock(body):
                 if len(parts) == 2:
                     matches = [m for m in matches if m[1] == parts[1]]
                 _require(len(matches) == 1 and matches[0] != identity
-                         and matches[0] != root, 'missing/ambiguous/cyclic root reference')
+                         and matches[0] != root
+                         and (matches[0][0] not in local_names or identity == root),
+                         'missing/ambiguous/reversed local reference')
                 edges.append(matches[0])
             _require(len(set(edges)) == len(edges), 'duplicate reference')
             record['dependencies'] = [{'package': n, 'version': v} for n, v in sorted(edges)]
-        _require({d['package']: d['version'] for d in records[root]['dependencies']} == PINS
-                 and len(records[root]['dependencies']) == len(PINS), 'root pins')
+        expected_pins = dict(PINS, **({WORKSPACE_CORE: '0.0.0'} if workspace else {}))
+        _require({d['package']: d['version'] for d in records[root]['dependencies']} == expected_pins
+                 and len(records[root]['dependencies']) == len(expected_pins), 'root pins')
         seen = set(); pending = [root]
         while pending:
             item = pending.pop()
@@ -256,10 +274,14 @@ def _read_lock(path):
     return body
 
 
-def observe(cargo, rustc):
+def observe(cargo, rustc, *, workspace=False):
     """Explicit provided-tool observation; no cached proof or package execution role."""
     stage = 'provided tools'
     try:
+        _require(type(workspace) is bool, 'workspace profile')
+        local_names = {WORKSPACE_API, WORKSPACE_CORE} if workspace else {ROOT}
+        manifest = WORKSPACE_MANIFESTS['Cargo.toml'] if workspace else MANIFEST
+        manifest_hashes = {n: hashlib.sha256(b).hexdigest() for n, b in WORKSPACE_MANIFESTS.items()} if workspace else None
         deadline = time.monotonic() + BUDGET
         started = validate_check_clock(datetime.now(timezone.utc))
         _require(platform.system() == 'Linux', stage)
@@ -298,9 +320,12 @@ def observe(cargo, rustc):
                 config = ('[source.crates-io]\nreplace-with="review"\n[source.review]\n'
                     f'registry="sparse+{gateway.origin}/index/"\n[http]\nproxy="{gateway.origin}"\n'
                     'timeout=30\n[net]\nretry=0\n').encode()
-                inputs = {'Cargo.toml': MANIFEST, '.cargo/config.toml': config,
-                    'src/lib.rs': b'// First-party metadata stub; never compile SDK code.\n',
-                    'build.rs': b'fn main() { std::fs::write("EXECUTED", "unexpected").unwrap(); }\n'}
+                stub = b'// First-party metadata stub; never compile SDK code.\n'
+                marker = b'fn main() { std::fs::write("EXECUTED", "unexpected").unwrap(); }\n'
+                inputs = (dict(WORKSPACE_MANIFESTS, **{'apps/api/src/lib.rs': stub,
+                    'crates/domain/src/lib.rs': stub, 'apps/api/build.rs': marker}) if workspace else
+                    {'Cargo.toml': MANIFEST, 'src/lib.rs': stub, 'build.rs': marker})
+                inputs['.cargo/config.toml'] = config
                 for name, body in inputs.items():
                     path = work / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(body)
                 env = {'PATH': str(tools['cargo'].parent) + os.pathsep + os.defpath,
@@ -316,7 +341,7 @@ def observe(cargo, rustc):
                         cwd=work, env=env, timeout=_remaining(deadline), max_output_bytes=65536)
                 finally:
                     gateway.check()
-                lock = _read_lock(work / 'Cargo.lock'); graph = parse_lock(lock)
+                lock = _read_lock(work / 'Cargo.lock'); graph = parse_lock(lock, workspace=workspace)
                 _require(all((work / name).read_bytes() == body for name, body in inputs.items()), 'changed inputs')
                 _require({p.relative_to(work).as_posix() for p in work.rglob('*') if not p.is_dir()}
                     == set(inputs) | {'Cargo.lock'} and not any(p.is_symlink() for p in work.rglob('*')),
@@ -327,20 +352,26 @@ def observe(cargo, rustc):
                 progress_http = {key: stats[key] for key in
                     ('requests', 'artifact_requests', 'index_packages', 'index_bytes', 'served_bytes')}
                 progress_http['pruned_index_versions_count'] = len(stats['pruned_index_versions'])
-                progress_line = json.dumps({'profile': 'observed-sdk-lock-only-not-corroboration',
-                    'registry_records': len(graph) - 1, 'tools': hashes,
+                progress = {'profile': ('observed-worker-workspace-lock-only-not-corroboration' if workspace
+                    else 'observed-sdk-lock-only-not-corroboration'),
+                    'registry_records': len(graph) - len(local_names), 'tools': hashes,
                     'selection_qualification': {key: qualification[key] for key in
                         ('profile', 'leaf_version', 'excluded_versions', 'lock_sha256')},
-                    'manifest_sha256': hashlib.sha256(MANIFEST).hexdigest(),
+                    'manifest_sha256': hashlib.sha256(manifest).hexdigest(),
                     'lock_sha256': hashlib.sha256(lock).hexdigest(),
-                    'http': progress_http, 'build_marker_absent': True}, sort_keys=True)
+                    'http': progress_http, 'build_marker_absent': True}
+                if workspace:
+                    progress.update(manifest_hashes=manifest_hashes,
+                        candidate_scope='private-fixed-workspace-metadata-only',
+                        workspace_members=['apps/api', 'crates/domain'])
+                progress_line = json.dumps(progress, sort_keys=True)
                 emitted_bytes = len(progress_line.encode()) + 1
                 _require(emitted_bytes <= MAX_REPORT, 'progress report budget')
                 print(progress_line, flush=True)
                 candidates = []; report_bytes = 0; last_checked = gateway.selection_time
                 for record in graph:
                     name, version = record['package'], record['version']
-                    if name == ROOT:
+                    if name in local_names:
                         continue
                     stage = 'candidate metadata ' + name + '@' + version
                     _remaining(deadline); _require(name in gateway.indexes, 'missing observed index')
@@ -361,12 +392,17 @@ def observe(cargo, rustc):
                     _require(report_bytes <= MAX_REPORT, 'report budget'); candidates.append(candidate)
                 finished = validate_check_clock(datetime.now(timezone.utc)); _require(finished >= last_checked >= started, 'clock')
                 _require(all(_fingerprint(path) == hashes[name] for name, path in tools.items()), 'changed tools')
-                report = {'profile': 'observed-sdk-lock-and-metadata-not-install-approval',
+                report = {'profile': ('observed-worker-workspace-lock-and-metadata-not-install-approval' if workspace
+                    else 'observed-sdk-lock-and-metadata-not-install-approval'),
                     'started_at': started.isoformat(), 'checked_at': finished.isoformat(), 'tools': hashes,
-                    'versions': qualification['versions'], 'manifest_sha256': hashlib.sha256(MANIFEST).hexdigest(),
+                    'versions': qualification['versions'], 'manifest_sha256': hashlib.sha256(manifest).hexdigest(),
                     'selection_qualification': qualification['profile'],
                     'lock_sha256': hashlib.sha256(lock).hexdigest(), 'lockfile': lock.decode(),
                     'graph': graph, 'candidates': candidates, 'http': gateway.check(), 'build_marker_absent': True}
+                if workspace:
+                    report.update(manifest_hashes=manifest_hashes,
+                        candidate_scope='private-fixed-workspace-metadata-only',
+                        workspace_members=['apps/api', 'crates/domain'])
                 _require(len(json.dumps(report).encode()) + 1 + emitted_bytes <= MAX_REPORT, 'report budget')
                 return report
     except GraphRejected:
@@ -379,9 +415,11 @@ def observe(cargo, rustc):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cargo', required=True, type=Path)
-    parser.add_argument('--rustc', required=True, type=Path); args = parser.parse_args()
+    parser.add_argument('--rustc', required=True, type=Path)
+    parser.add_argument('--workspace', action='store_true', help='Observe the fixed private API/core workspace only')
+    args = parser.parse_args()
     try:
-        report = observe(args.cargo, args.rustc)
+        report = observe(args.cargo, args.rustc, workspace=args.workspace)
     except GraphRejected as error:
         print('BLOCKED: ' + str(error)); return 1
     print(json.dumps(report, sort_keys=True)); return 0

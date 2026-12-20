@@ -67,3 +67,13 @@ crate name and interpret an empty result as toolchain security clearance.
 SDK Cargo features/transitives, macros/build code, bindgen, Wrangler/workerd and
 actual local Worker behavior still require their complete proof. This review
 introduces no installer, download fallback, gate waiver or saved approval flag.
+
+
+## Selected known-finding classifications
+
+The [six-finding review](rust-std-known-findings.md) applies the recorded stable
+release and target conditions to this fixed component, with explicit affected
+version, nightly, residual platform and incomplete Windows-fix counterexamples.
+Its primary disclosures are correlated with actual release posts. It does not
+clear arbitrary provided tools, complete the other candidate dispositions or
+change this reader's no-extraction/no-installation boundary.

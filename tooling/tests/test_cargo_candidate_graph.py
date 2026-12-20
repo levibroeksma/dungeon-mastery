@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -114,6 +115,125 @@ class LockTests(unittest.TestCase):
         for value in (b'', b'\xff', body.replace(b'version = 3', b'version = 99'),
                       body + b'extra=true\n', b'x' * (1024 * 1024 + 1)):
             with self.subTest(value=value[:24]), self.assertRaises(GraphRejected): parse_lock(value)
+
+
+def workspace_entries():
+    rows = entries()
+    rows[0] = {'name': 'dungeon-mastery-api', 'version': '0.0.0',
+               'dependencies': ['dungeon-mastery-domain', 'worker', 'worker-macros']}
+    rows.append({'name': 'dungeon-mastery-domain', 'version': '0.0.0'})
+    return rows
+
+
+class WorkspaceTests(unittest.TestCase):
+    def test_fixed_candidate_manifests_match_the_explicit_two_member_scope(self):
+        from cargo_candidate_graph import WORKSPACE_MANIFESTS
+        self.assertEqual(WORKSPACE_MANIFESTS['crates/domain/Cargo.toml'],
+                         (Path(__file__).resolve().parents[2] / 'crates/domain/Cargo.toml').read_bytes())
+        documents = {n: tomllib.loads(b.decode()) for n, b in WORKSPACE_MANIFESTS.items()}
+        self.assertEqual(documents['Cargo.toml'], {'workspace': {
+            'members': ['apps/api', 'crates/domain'], 'resolver': '2'}})
+        self.assertEqual(documents['crates/domain/Cargo.toml'], {'package': {
+            'name': 'dungeon-mastery-domain', 'version': '0.0.0', 'edition': '2021'}})
+        self.assertEqual(documents['apps/api/Cargo.toml'], {'package': {
+            'name': 'dungeon-mastery-api', 'version': '0.0.0', 'edition': '2021'},
+            'lib': {'crate-type': ['cdylib']}, 'dependencies': {
+                'dungeon-mastery-domain': {'path': '../../crates/domain'},
+                'worker': '=0.9.0', 'worker-macros': '=0.9.0'}})
+
+    def test_fixed_workspace_has_two_local_members_and_preserves_registry_versions(self):
+        graph = parse_lock(lock(workspace_entries()), workspace=True)
+        local = [r for r in graph if r['checksum'] is None]
+        self.assertEqual([r['package'] for r in local], ['dungeon-mastery-api', 'dungeon-mastery-domain'])
+        self.assertEqual(local[1]['dependencies'], [])
+        self.assertEqual(local[0]['dependencies'], [
+            {'package': 'dungeon-mastery-domain', 'version': '0.0.0'},
+            {'package': 'worker', 'version': '0.9.0'},
+            {'package': 'worker-macros', 'version': '0.9.0'}])
+        with self.assertRaises(GraphRejected): parse_lock(lock(workspace_entries()))
+        with self.assertRaises(GraphRejected): parse_lock(lock(), workspace=True)
+
+    def test_workspace_rejects_foreign_local_changes_and_provider_inversion(self):
+        for mutation in ('core-edge', 'core-source', 'core-checksum', 'core-version',
+                         'extra-local', 'api-source', 'api-checksum', 'missing-core',
+                         'registry-core-edge', 'registry-api-edge', 'extra-api-edge'):
+            rows = workspace_entries()
+            if mutation == 'core-edge': rows[-1]['dependencies'] = ['worker']
+            if mutation == 'core-source': rows[-1]['source'] = SOURCE
+            if mutation == 'core-checksum': rows[-1]['checksum'] = 'f' * 64
+            if mutation == 'core-version': rows[-1]['version'] = '0.0.1'
+            if mutation == 'extra-local': rows.append({'name': 'other-local', 'version': '0.0.0'})
+            if mutation == 'api-source': rows[0]['source'] = SOURCE
+            if mutation == 'api-checksum': rows[0]['checksum'] = 'f' * 64
+            if mutation == 'missing-core': rows.pop()
+            if mutation == 'registry-core-edge': rows[1]['dependencies'].append('dungeon-mastery-domain')
+            if mutation == 'registry-api-edge': rows[1]['dependencies'].append('dungeon-mastery-api')
+            if mutation == 'extra-api-edge': rows[0]['dependencies'].append(LEAF + ' 1.0.0')
+            with self.subTest(mutation=mutation), self.assertRaises(GraphRejected):
+                parse_lock(lock(rows), workspace=True)
+
+    def test_workspace_private_input_changes_block_and_local_members_never_get_api_reads(self):
+        # Every simulated native outcome is deliberately rejected; no native proof.
+        import cargo_candidate_graph as subject
+        class IndexedGateway(MetadataGateway):
+            def __enter__(self):
+                super().__enter__()
+                self.indexes['worker'] = index()
+                return self
+        for mutation, message in (('root-manifest', 'changed inputs'),
+                ('core-manifest', 'changed inputs'), ('api-manifest', 'changed inputs'),
+                ('marker', 'unexpected project output'), ('target', 'artifact/build output'),
+                ('no-candidate-api', 'candidate metadata worker@0.9.0')):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                for name in ('cargo', 'rustc'):
+                    path = root / name; path.write_bytes(b'\x7fELFsynthetic-' + name.encode()); path.chmod(0o700)
+                def native(command, *, cwd, env, timeout, max_output_bytes):
+                    self.assertEqual(command[1:3], ['generate-lockfile', '--manifest-path'])
+                    self.assertEqual(Path(command[3]), cwd / 'Cargo.toml')
+                    self.assertEqual((cwd / 'crates/domain/Cargo.toml').read_bytes(),
+                                     (Path(__file__).resolve().parents[2] / 'crates/domain/Cargo.toml').read_bytes())
+                    self.assertEqual(set(subject.WORKSPACE_MANIFESTS),
+                                     {'Cargo.toml', 'apps/api/Cargo.toml', 'crates/domain/Cargo.toml'})
+                    rows = workspace_entries()[:3] + [workspace_entries()[-1]]
+                    for row in rows[1:3]: row.pop('dependencies', None)
+                    (cwd / 'Cargo.lock').write_bytes(lock(rows))
+                    if mutation.endswith('-manifest'):
+                        path = {'root-manifest': 'Cargo.toml', 'core-manifest': 'crates/domain/Cargo.toml',
+                                'api-manifest': 'apps/api/Cargo.toml'}[mutation]
+                        (cwd / path).write_bytes(b'changed')
+                    if mutation == 'marker': (cwd / 'apps/api/EXECUTED').touch()
+                    if mutation == 'target': Path(env['CARGO_TARGET_DIR']).mkdir()
+                    return ''
+                proof = {'tools': TOOL_HASHES, 'versions': {},
+                    'profile': 'synthetic-cargo-generate-lockfile-age-filtered-only',
+                    'leaf_version': '1.0.0', 'excluded_versions': ['1.1.0'], 'lock_sha256': 'f' * 64}
+                capture = StringIO()
+                with patch('cargo_candidate_graph._fingerprint', side_effect=lambda path: TOOL_HASHES[path.name]), \
+                     patch('cargo_candidate_graph.qualify', return_value=proof), \
+                     patch('cargo_candidate_graph.run_captured', side_effect=native), \
+                     patch('cargo_candidate_graph.MetadataGateway', IndexedGateway), \
+                     patch('cargo_candidate_graph.read_document', side_effect=SparseRejected('synthetic rejected API')) as provider, \
+                     redirect_stdout(capture):
+                    with self.assertRaisesRegex(GraphRejected, message):
+                        observe(root / 'cargo', root / 'rustc', workspace=True)
+                if mutation == 'no-candidate-api':
+                    self.assertEqual(provider.call_args.args, ('https://crates.io/api/v1/crates/worker/0.9.0',))
+                    summary = json.loads(capture.getvalue())
+                    self.assertEqual(summary['profile'], 'observed-worker-workspace-lock-only-not-corroboration')
+                    self.assertEqual(summary['registry_records'], 2)
+                    self.assertEqual(summary['workspace_members'], ['apps/api', 'crates/domain'])
+                    self.assertEqual(set(summary['manifest_hashes']), set(subject.WORKSPACE_MANIFESTS))
+                    self.assertEqual(summary['manifest_sha256'], summary['manifest_hashes']['Cargo.toml'])
+                else:
+                    provider.assert_not_called()
+
+    def test_unknown_profile_blocks_before_any_tools_or_sockets(self):
+        for mode in (None, 0, 1, 'workspace', {}, []):
+            with self.subTest(mode=mode), patch('subprocess.run') as process, patch('socket.socket') as sockets:
+                with self.assertRaises(GraphRejected): parse_lock(lock(), workspace=mode)
+                with self.assertRaises(GraphRejected): observe(Path('/missing/cargo'), Path('/missing/rustc'), workspace=mode)
+                process.assert_not_called(); sockets.assert_not_called()
 
 
 class GatewayTests(unittest.TestCase):

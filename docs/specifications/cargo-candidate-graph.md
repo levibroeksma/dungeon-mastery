@@ -1,6 +1,6 @@
 # Observed SDK lock graph through a metadata-only gateway
 
-Status: specified internal #25 work in draft PR83. Source authorization: accepted
+Status: bounded SDK lock/metadata proof observed; whole #25 remains draft in PR83. Source authorization: accepted
 metadata-before-install dependency policy, #25 technical proof and the existing
 provided-Cargo synthetic qualification. Base main d4b7fd6; implementation starts
 at child head c67b91d. No new dependencies, infrastructure, deployments or cost.
@@ -228,3 +228,54 @@ not evidence of Cargo's exact parsing error. A new initially Red pure assertion
 binds the fixture's timestamp form and unchanged non-time fields. The bounded
 lock-only progress record now also retains the successful filtered qualification
 profile/leaf/exclusion/lock hash, so later API failures cannot hide that evidence.
+
+## Actual filtered native qualification and all-selected corroboration
+
+[Run50647611115](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50647611115),
+job156281658062/head5039b55b7e3efe034701ed8d201ab61cd2790c26,
+passed406 Python boundaries, fresh repository security review, the original
+unfiltered qualification and native core. The timestamp-aligned filtered case
+also passed its actual native checks: leaf1.0.0, excluded1.1.0, synthetic lock
+SHA-256 `fe8e5913e86baf3264c5bd257c936cd82d950d4c5e5cb1ec629ab0f467639746`.
+This demonstrates compatibility of the canonical-form case; raw Cargo error
+output from the earlier offset/fractional case was never disclosed or parsed.
+
+The real SDK observation then completed2026-12-20T16:04:13.579169Z, started
+16:03:45.740167Z, with profile
+`observed-sdk-lock-and-metadata-not-install-approval`. Actual provided tool hashes
+remain those recorded above. Exact unchanged root worker+worker-macros0.9.0:
+81 registry records plus one first-party root;80 index packages,81 metadata HTTP
+requests,9527100 original index bytes,9526081 served bytes, zero artifact requests,
+no source cache/target/build marker. SDK lock SHA-256:
+`55a30ab8a246f6b5b142093089b6f1961a06eefa040fd0f2713caa883227f975`;
+manifest SHA-256 remains972df40f6fa1423af9d97342742ab12dbc9c948a37ce1b24c6ba42b3e7e254dd.
+
+Exactly one recent index hint was pruned: smallvec1.16.7, canonical index pubtime
+2026-12-19T09:16:56Z. Cargo selected smallvec1.16.6, whose precise API publication
+is2026-11-18T08:09:40.352001Z. Every selected registry record passed the fresh
+index/API identity, declarations, checksum, non-yanked and precise>=48h checks;
+the newest selected API publication was autocfg1.5.2 on2026-12-14T01:49:50.167448Z.
+Original index hashes and all exact API response hashes are retained in the
+actual final JSON report. Aliases omitted by the API remain index-only facts.
+
+This completes the limited metadata observation, not an independent feature/cfg
+resolver, archive/advisory/source execution review or installation permit. The
+next unchanged target step then blocked: WASM target directory unavailable;
+no installation attempted. Later stages were skipped, and the WHOLE CI/PR is
+still red. Identity50647611218 and IDregistry50647611120 passed. Actual SDK
+adapter, WASM build, local Worker runtime and API-choice acceptance remain open.
+
+### Separate source-bounded advisory snapshot
+
+An explicit read-only batch reused the existing `fetch_advisories` implementation
+against exactly the81 identities/checksums in the observed graph. Before lookup,
+the lock text hash and `parse_lock` result were checked against the observed
+report; the manifest hash matched the fixed candidate. Source report SHA-256:
+`a136807704d1499c47d876d7c0247ec75afeb9a1cf4425d88edef7e669c42ca5`.
+From2026-12-20T16:05:21.714312Z to16:07:31.852640Z,243 bounded exact-version
+GitHub advisory queries (reviewed/unreviewed/malware) completed with zero active
+findings. Each result retains its exact package/version, endpoints and check time.
+Supplied project credentials were used without fallback; no package/native code
+or artifact was fetched. This historical snapshot is separate from CI metadata
+observation and is not a new executable installation gate, freshness permit,
+Rust-toolchain advisory coverage or guarantee of absence of unknown flaws.

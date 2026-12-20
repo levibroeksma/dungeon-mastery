@@ -127,3 +127,14 @@ this specific profile/leaf/exclusion result before its new selection mode. Unit
 coverage preserves the original default contract and rejects unknown tools;
 actual filtered native proof remains pending explicit CI. This is a synthetic
 selection proof, never real package publication or installation clearance.
+
+The filtered native case is now actually observed in run50647611115,
+job156281658062/head5039b55b7e3efe034701ed8d201ab61cd2790c26. Its fixed
+leaf1.0.0/excluded1.1.0 result and lock SHA-256
+`fe8e5913e86baf3264c5bd257c936cd82d950d4c5e5cb1ec629ab0f467639746`
+appear in the bounded SDK lock-only progress report. UTC second/literal-Z hints
+match fresh canonical index observations; earlier fractional/+00:00 hints led
+to native exit, without a parsed raw diagnostic. The original unfiltered case
+still passes separately. See the SDK observation specification for the full
+81-record metadata result and the subsequent missing-target failure. No
+qualification here grants real package execution or installation permission.

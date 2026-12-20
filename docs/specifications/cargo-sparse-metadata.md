@@ -11,7 +11,8 @@ and incorporated that revision as signed merge `af2a45423b9345ce988d97c8a1981e92
 Read one exact Cargo candidate from the canonical sparse index and corroborate
 its identity/checksum, publication age, features and dependency declarations
 against the exact crates.io version and dependencies endpoints. Preserve range,
-optional, build/dev, target and feature declarations as data. Do not evaluate
+optional, build/dev, target and feature declarations as data. Aliases are index-
+declared unless the API explicitly supplies them; provenance is retained. Do not evaluate
 Cargo resolution or claim a complete selected graph, supported build profile,
 advisory clearance, artifact review or installation permission.
 
@@ -106,3 +107,26 @@ An explicit fresh real lookup of web-sys0.3.107 passed at
 2026-10-30T06:15:08.844914Z and checksum
 `d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88`.
 This was metadata compatibility research, not a selected-lock/build approval.
+
+## API alias omission observed in bytes
+
+The actual SDK observer selected bytes1.12.2. Its index names the optional
+portable-atomic dependency by alias `extra-platforms`, but the exact API response
+contains only crate_id=portable-atomic and no explicit_name_in_toml. Treating a
+missing field as the default package name was an incorrect assumption, not a
+source mismatch. No package was acquired or installed by that failed read.
+
+A new positive was Red before the correction. Common package/requirement/kind/
+optional/default-feature/features/target fields now match through a unique
+one-to-one correspondence. Index aliases remain unchanged. Every declaration
+reports alias_api_confirmed=false when the API omits its alias; an explicit API
+alias must agree and is marked true. Missing/extra declarations, duplicate IDs,
+ambiguous matches and explicit conflicting aliases still reject. The former
+negative assertion for an omitted alias now tests an explicitly conflicting
+alias, preserving the actual required rejection while covering the real schema.
+
+All ten focused reader cases pass. The real bytes1.12.2 lookup passed again at
+2026-12-20T15:22:38.829222Z with checksum
+`776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c`;
+its four dependency aliases are truthfully labeled index-only. This remains
+metadata correlation, not an SDK build/install or advisory result.

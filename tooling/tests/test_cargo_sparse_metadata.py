@@ -48,6 +48,21 @@ def ndjson(row):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_api_omitted_alias_is_preserved_as_index_only_and_ambiguity_blocks(self):
+        row, api, deps = documents()
+        deps['dependencies'][0].pop('explicit_name_in_toml')
+        report = correlate_candidate('worker', '0.9.0', ndjson(row), api, deps, NOW)
+        self.assertEqual(report['dependencies'][0]['alias'], 'renamed')
+        self.assertFalse(report['dependencies'][0]['alias_api_confirmed'])
+        row, api, deps = documents()
+        confirmed = correlate_candidate('worker', '0.9.0', ndjson(row), api, deps, NOW)
+        self.assertTrue(confirmed['dependencies'][0]['alias_api_confirmed'])
+        duplicate = deepcopy(row['deps'][0]); duplicate['name'] = 'another-alias'; row['deps'].append(duplicate)
+        api_row = deepcopy(deps['dependencies'][0]); api_row.pop('explicit_name_in_toml'); api_row['id'] = 99
+        deps['dependencies'][0].pop('explicit_name_in_toml'); deps['dependencies'].append(api_row)
+        with self.assertRaises(SparseRejected):
+            correlate_candidate('worker', '0.9.0', ndjson(row), api, deps, NOW)
+
     def test_large_web_sys_metadata_has_a_scoped_profile_only(self):
         row, api, deps = documents()
         features = {'feature-' + str(i): [] for i in range(600)}
@@ -126,7 +141,7 @@ class MetadataTests(unittest.TestCase):
             if field == 'kind': deps['dependencies'][0]['kind'] = 'dev'
             if field == 'optional': deps['dependencies'][0]['optional'] = False
             if field == 'target': deps['dependencies'][0]['target'] = 'cfg(unix)'
-            if field == 'alias': deps['dependencies'][0].pop('explicit_name_in_toml')
+            if field == 'alias': deps['dependencies'][0]['explicit_name_in_toml'] = 'wrong-alias'
             if field == 'foreign-registry': row['deps'][0]['registry'] = 'https://outside.invalid/index'
             if field == 'unknown-schema': row['deps'][0]['artifact'] = ['bin']
             if field == 'duplicate-feature': row['features2']['http'] = []

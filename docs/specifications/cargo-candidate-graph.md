@@ -131,3 +131,22 @@ index admission check uses each package's bound before retrieval. Unknown
 sources/schemas still reject before reaching Cargo. Both new regressions pass;
 actual fixed SDK observation must run again, without assuming the first generic
 failure's precise cause or reusing an old qualification as approval.
+
+## Actual lock observation after the scoped metadata correction
+
+[Run50626970752](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50626970752),
+job156216969311/headca541ce44fbea59c7e13f10c38f128ff996e70d3, passed400
+boundaries, security review, qualification and native core. The actual provided
+Cargo generated a structurally checked lock with81 registry records,80 distinct
+index packages,81 HTTP requests and9527100 index bytes; zero artifact requests,
+no target/source-cache/build marker. Lock SHA-256:
+`0d4baf1237274f7a08f282222ef8b44b8b7144612a703f7623452f9cf4980866`;
+manifest SHA-256:
+`972df40f6fa1423af9d97342742ab12dbc9c948a37ce1b24c6ba42b3e7e254dd`.
+The emitted profile was explicitly lock-only, not complete corroboration.
+
+API corroboration then failed at bytes1.12.2, whose official API omits an alias
+present in the index. See the bounded reader's provenance correction. The whole
+job failed and target/later stages were skipped; no complete SDK candidate or
+installation was accepted. The native observation must pass again with all
+selected metadata corroborated before a stronger result is claimed.

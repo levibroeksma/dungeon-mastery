@@ -148,7 +148,7 @@ def _dependency(row, *, api=False, version_id=None):
                  and type(row.get('downloads')) is int and row['downloads'] >= 0)
         package = _name(row.get('crate_id'))
         alias = row.get('explicit_name_in_toml')
-        alias = package if alias is None else _name(alias)
+        alias = None if alias is None else _name(alias)
     else:
         fields = {'name', 'package', 'req', 'kind', 'optional', 'default_features',
                   'features', 'target', 'registry'}
@@ -173,6 +173,22 @@ def _declaration_keys(rows):
     identities = [(row['alias'], row['kind'], row['target']) for row in rows]
     _require(len(set(identities)) == len(identities))
     return set(keys)
+
+
+def _corroborate_declarations(declarations, api):
+    """API omits some aliases: match other fields bijectively, retain provenance."""
+    _declaration_keys(declarations)
+    remaining = list(range(len(declarations))); confirmed = {}
+    for row in sorted(api, key=lambda d: d['alias'] is None):
+        common = {key: value for key, value in row.items() if key != 'alias'}
+        matches = [i for i in remaining
+            if {key: value for key, value in declarations[i].items() if key != 'alias'} == common
+            and (row['alias'] is None or declarations[i]['alias'] == row['alias'])]
+        _require(len(matches) == 1)
+        index = matches[0]; remaining.remove(index)
+        confirmed[index] = row['alias'] is not None
+    _require(not remaining)
+    return [dict(row, alias_api_confirmed=confirmed[i]) for i, row in enumerate(declarations)]
 
 
 def correlate_candidate(package, version, index_body, version_doc, dependencies_doc, checked):
@@ -205,8 +221,8 @@ def correlate_candidate(package, version, index_body, version_doc, dependencies_
         declarations = [_dependency(dep) for dep in row['deps']]
         api_rows = dependencies_doc['dependencies']
         api = [_dependency(dep, api=True, version_id=parent['id']) for dep in api_rows]
-        _require(len({dep['id'] for dep in api_rows}) == len(api_rows)
-                 and _declaration_keys(declarations) == _declaration_keys(api))
+        _require(len({dep['id'] for dep in api_rows}) == len(api_rows))
+        declarations = _corroborate_declarations(declarations, api)
         for field in ('links', 'rust_version'):
             _require(row.get(field) is None or type(row[field]) is str)
             if row.get(field) is not None:

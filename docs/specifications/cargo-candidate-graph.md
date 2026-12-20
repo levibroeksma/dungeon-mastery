@@ -202,3 +202,14 @@ now exposes fixed counters/pruned-count only; both stdout records together are
 checked against8MiB. The same blocked test emits under2KiB and never reads a
 candidate API. Final detailed hints remain bounded with the full report. All30
 focused Cargo cases pass; none of these mocked cases is native evidence.
+
+## Filtered qualification diagnostic follow-up
+
+Run50646398803/job156277871721/head1e75bbef48b8ae02a8952861ef036eb321894193
+passed404 Python boundaries, security review, original unfiltered native
+qualification and native core. The separate filtered qualification blocked
+before SDK observation; no filtered native or complete SDK proof was obtained.
+The generic stage hid its specific rejection. A new Red boundary assertion
+requires fixed allowlisted diagnostic labels for known fixture failures;
+unknown exception text remains hidden, with no raw native/provider output.
+The operation still blocks; the next actual CI must establish the cause.

@@ -266,7 +266,23 @@ def observe(cargo, rustc):
         tools = _tools(cargo, rustc)
         hashes = {name: _fingerprint(path) for name, path in tools.items()}
         _require(hashes == TOOL_HASHES, 'unreviewed provided tool bytes')
-        stage = 'closed qualification'; qualification = qualify(cargo, rustc)
+        stage = 'closed qualification'
+        try:
+            qualification = qualify(cargo, rustc)
+        except FixtureRejected as error:
+            # Only fixed diagnostic labels escape; never raw native/provider text.
+            reason = {'Native fixture command rejected: exit': 'native exit',
+                'Native fixture command rejected: output': 'native output bound',
+                'Native fixture command rejected: unavailable': 'native unavailable',
+                'Unexpected lock version, source, checksum or edges': 'lock mismatch',
+                'Unexpected lock inventory': 'lock inventory',
+                'Malformed synthetic lock': 'lock malformed',
+                'Synthetic filter mismatch': 'filter mismatch',
+                'Fixture observed a forbidden or excessive HTTP request': 'fixture HTTP',
+                'Incomplete synthetic index observation': 'incomplete indexes',
+                'Provided physical tool or fixture unavailable': 'fixture unavailable'
+            }.get(str(error), 'unsupported qualification')
+            raise GraphRejected('SDK metadata observation blocked: ' + stage + ': ' + reason) from None
         _require(qualification['tools'] == hashes
                  and qualification.get('profile') == 'synthetic-cargo-generate-lockfile-age-filtered-only'
                  and qualification.get('leaf_version') == '1.0.0'

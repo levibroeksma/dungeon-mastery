@@ -14,6 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cargo_candidate_graph import GraphRejected, MetadataGateway, parse_lock, observe, TOOL_HASHES
 from cargo_sparse_metadata import SparseRejected
+from cargo_metadata_fixture import FixtureRejected
 
 ROOT = 'dm-worker-metadata-candidate'
 SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
@@ -227,6 +228,25 @@ class GatewayTests(unittest.TestCase):
 
 
 class NativeBoundaryTests(unittest.TestCase):
+    def test_qualification_rejection_has_bounded_diagnostic_without_raw_error_text(self):
+        cases = [('Native fixture command rejected: exit', 'native exit'),
+                 ('Unexpected lock version, source, checksum or edges', 'lock mismatch'),
+                 ('synthetic private payload must stay hidden', 'unsupported qualification')]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ('cargo', 'rustc'):
+                path = root / name; path.write_bytes(b'\x7fELFsynthetic-' + name.encode()); path.chmod(0o700)
+            for reason, expected in cases:
+                with self.subTest(reason=reason), \
+                     patch('cargo_candidate_graph._fingerprint', side_effect=lambda path: TOOL_HASHES[path.name]), \
+                     patch('cargo_candidate_graph.qualify', side_effect=FixtureRejected(reason)), \
+                     patch('cargo_candidate_graph.run_captured') as process, \
+                     patch('cargo_candidate_graph.read_document') as provider:
+                    with self.assertRaisesRegex(GraphRejected, 'closed qualification: ' + expected) as caught:
+                        observe(root / 'cargo', root / 'rustc')
+                    self.assertNotIn(reason, str(caught.exception))
+                    process.assert_not_called(); provider.assert_not_called()
+
     def test_mocked_negative_outputs_block_before_candidate_api_reads(self):
         # These process/qualification doubles are NEGATIVE boundary tests only.
         # No mocked outcome is evidence of actual native Cargo resolution.

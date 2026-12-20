@@ -52,3 +52,39 @@ stubs before progress/API records can be emitted. All three manifest hashes,
 member paths and distinct metadata-only profile/scope are in workspace reports.
 Default single-crate report shape is retained. Actual workspace observation,
 SDK build, runtime and installation proof remain pending explicit CI.
+
+
+## Actual native evidence
+
+[Run50688441702](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50688441702),
+job156409846011/head eb0253f47397b27e2b00e581c4300f4510db9f23, passed411
+Python boundaries, fresh repository security review, original qualification,
+native core, original SDK observation and the new fixed workspace observation.
+The final workspace report completed2026-12-20T22:28:07.947012Z with profile
+`observed-worker-workspace-lock-and-metadata-not-install-approval`:83 lock nodes,
+exactly two fixed local records and81 corroborated registry records,80 index
+packages,81 metadata HTTP requests, zero artifacts and no build/source-cache/
+target output. The three input manifest hashes are:
+
+| Input | SHA-256 |
+| --- | --- |
+| Cargo.toml | f1e998d1522a97837f545cbf3161da1acd063b2cdbf615eb5d578bbf52d36c4e |
+| apps/api/Cargo.toml | f674ac4a7d062eb43088ebfc2f71a1f032cace5c81f2049e65574890993f1605 |
+| crates/domain/Cargo.toml | ed166c8f7366920550e1ba32af0ece99395e809571edbab0ef0a90949fb5c284 |
+
+Workspace lock SHA-256:
+`db5c538d6e51ba3b30e115d834ed1ce6e4809e3e76af22f9d729ab74c7ce8321`.
+The selected81 package/version/checksum tuples exactly match the earlier fixed
+SDK observation; that comparison does not refresh its separate advisory snapshot.
+All selected precise API age/checksum/identity/declaration checks passed afresh.
+Two known-young index hints were excluded: smallvec1.16.7 and newly published
+tokio1.55.0 (index publication2026-12-20T19:49:08Z). Original index reads total
+9533209 bytes; retained served metadata9526081 bytes. No missing/old hint could
+substitute for a selected exact-version API age check.
+
+The unchanged target guard then failed: WASM target directory unavailable;
+no installation attempted. Later steps were skipped. Identity50688441690 and
+IDregistry50688441657 passed, but the WHOLE CI/PR remains red and draft. These
+private metadata inputs are not activated repository application manifests,
+compiled Worker code, an independent feature/cfg evaluator or installation
+permission. Actual build/runtime and the whole #25 criteria remain open.

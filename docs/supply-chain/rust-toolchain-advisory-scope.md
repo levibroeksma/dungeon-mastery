@@ -132,3 +132,12 @@ files from the same source pin at2026-12-20T21:20:06Z, reproducing32 CVE pages a
 26 case-normalized IDs. This repairs source-inventory reproducibility. It does
 not complete the semantic/version/role disposition of those candidates, prove
 all linked issue histories or turn an unchanged-tree check into clearance.
+
+
+## Cargo metadata role assessment
+
+The [thirteen-ID Cargo assessment](cargo-metadata-known-findings.md) binds its
+conditions to the existing fixed metadata-only operation, including no remote
+Cargo TLS/SSH inputs, credentials, archives or reused extraction cache. It keeps
+embedded-library provenance separate from distribution version announcements.
+It grants no installation/build permission or reuse for a changed source/role.

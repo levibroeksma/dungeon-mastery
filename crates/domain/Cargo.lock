@@ -1,0 +1,6 @@
+# First-party dependency-free lock; no registry packages.
+version = 3
+
+[[package]]
+name = "dungeon-mastery-domain"
+version = "0.0.0"

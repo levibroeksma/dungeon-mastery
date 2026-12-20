@@ -153,3 +153,32 @@ Archive version and complete Rust commit are now explicit content bindings:
 Three changed-field cases were Red before the check. Eleven focused component
 tests now pass; this still does not qualify any installed compiler or allow a
 sysroot write. Advisory coverage and actual build/runtime proof remain open.
+
+## Dependency-free native health use case
+
+Activate only `crates/domain` as the first real, single-package Cargo workspace.
+The outer Worker joins the planned root workspace when its SDK profile is proven;
+no second independent application workspace or empty rules crate is introduced.
+The exact manifest has only package name/version/edition2021; its lock has only
+that first-party package, no registry/path/build/dev dependencies or features.
+The bootstrap allowlist binds these two files by literal SHA-256. Any dependency
+or manifest/lock change requires revisiting that binding and the full gate.
+
+Specify the public pure contract before implementation: `health_check()` returns
+`HealthStatus::Healthy`. This is process liveness, with no I/O, configuration,
+clock, HTTP/provider types, database probe or readiness promise. The later outer
+adapter maps that typed result to its health response; it does not duplicate
+the use case. No product domain logic or speculative port is added.
+
+The public integration test must first fail with the API absent in actual native
+CI, then pass after the minimal implementation. Use the existing reviewed
+`python3 tooling/native_rust.py --project crates/domain` boundary with provided
+physical tools: private frozen copy, offline/frozen/locked fmt, clippy, native
+test and doctest; no installation or registry resolution. Run it after fresh
+repository security review and before the unrelated WASM-target guard so this
+acceptance evidence is independently observable. Python shape checks and a local
+missing-tool error are not substitutes for actual native results.
+
+Acceptance assertions: no external lock inventory; architecture role `core`
+without forbidden dependencies; public contract test; all native stages pass;
+original source/lock unchanged. Worker/WASM/runtime and whole #25 remain open.

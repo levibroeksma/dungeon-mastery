@@ -57,6 +57,17 @@ jobs:
           test -x "${cargo_bins[0]}"
           rust_bin="$(dirname "${cargo_bins[0]}")"
           python3 tooling/cargo_metadata_fixture.py --cargo "${cargo_bins[0]}" --rustc "$rust_bin/rustc"
+      - name: Check actual dependency-free health use case with provided native Rust
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          export PATH="$(dirname "${cargo_bins[0]}"):$PATH"
+          python3 tooling/native_rust.py --project crates/domain
       - name: Observe provided Rust target files without installing missing inputs
         shell: bash
         env:

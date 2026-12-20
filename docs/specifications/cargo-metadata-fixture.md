@@ -1,6 +1,6 @@
 # Cargo metadata-only disposable qualification
 
-Status: implemented boundary fixture; native qualification pending source review and CI.
+Status: boundary fixture and actual provided-Cargo qualification pass; whole #25 remains draft.
 Source authorization: bounded INTERNAL #25 foundation subtask in PR #83.
 
 ## Goal and scope
@@ -18,7 +18,8 @@ Python 3.11+ standard library and already provided physical Linux tool binaries
 are required. No installs, downloads, public registry access or artifact bodies
 are permitted. Root coordinates the single PR and reviews the fixture source
 before an explicit native invocation in existing GitHub Actions provided Rust.
-No workflow change is owned by this subtask. Base: `d688b976b1f3f113bf232af3f16174abacaec0e0`.
+The coordinator integrates its explicit CI step in the existing dependency job.
+Implementation base: `d688b976b1f3f113bf232af3f16174abacaec0e0`.
 
 ## Acceptance criteria
 
@@ -27,7 +28,7 @@ No workflow change is owned by this subtask. Base: `d688b976b1f3f113bf232af3f161
 | AC-1 | Missing, relative, linked, nonphysical or mixed tool paths | Rejected before any native process | Boundary tests |
 | AC-2 | Fixed local sparse index | Only bounded fixed config/index JSON is served; no forwarding or credentials | Real loopback boundary tests |
 | AC-3 | Artifact, unknown route, foreign Host/absolute URL, CONNECT, excessive requests or request body | Qualification rejected; no archive is served | Boundary tests |
-| AC-4 | Explicit native invocation | Fresh HOME/CARGO_HOME, controlled config/environment, deadlines and output bounds; only version probes and generate-lockfile | Source review and future native run |
+| AC-4 | Explicit native invocation | Fresh HOME/CARGO_HOME, controlled config/environment, deadlines and output bounds; only version probes and generate-lockfile | Source review and actual CI run below |
 | AC-5 | Generated lock | Exact fixture names, versions, canonical crates.io sources, checksums and dependency edges; malformed or changed lock rejected | Parser boundary tests and native run |
 | AC-6 | Native success/failure | Private inputs unchanged, build marker absent, no registry archives/source/build output, server and workspace removed | Native runner |
 | AC-7 | Unit discovery | No native Cargo invocation; mocked outcomes are not counted as native qualification evidence | Boundary discovery |
@@ -74,9 +75,10 @@ Actual Red–Green evidence in the isolated worktree:
   locally: physical Cargo is absent, and actual qualification remains pending
   root source review and CI.
 
-The only owned files are this specification, `tooling/cargo_metadata_fixture.py`
-and `tooling/tests/test_cargo_metadata_fixture.py`. No dependencies, workflows,
-shared installation gates or real SDK inputs are changed.
+The isolated agent owned this specification, `tooling/cargo_metadata_fixture.py`
+and its test file. The coordinator reviewed those files and added the explicit
+CI step after fresh repository security review, before the unchanged missing-target
+guard. No dependencies, shared installation gates or real SDK inputs are changed.
 The native runner intentionally fails when physical tools are unavailable.
 Python boundary success proves fixture/parser rejection behavior, not Cargo's
 metadata-only behavior. No real SDK graph or Worker proof is claimed.
@@ -89,9 +91,28 @@ uses the existing `run_captured` post-exit size bound, not a disk quota.
 
 PR: #83, coordinator-owned; human review/merge pending.
 
+Actual [CI run 50612578473](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50612578473),
+job156172055857, head `ddfb5862d46aada659eda4978d885133b7d1bd40`,
+passed all380 boundary tests, fresh repository security review and this native
+qualification at2026-12-20T10:20:38.9247898Z. Observed versions:
+Cargo1.100.1(3acc79c0c2026-11-05), rustc1.100.1(20ddd01712026-11-25).
+Seven HTTP requests served1742 metadata bytes; zero artifact requests, no build
+marker, and the exact seven-package graph passed. Lock SHA-256:
+`225aca4f441a1acc1e76e626192b4d46e5338b8fcecd5d854bc4f32cc9ee15b9`.
+Tool hashes before/after the operation:
+
+- cargo: `f5feea24962b670205ff7e8d9d465e4a2444f8e5b741beb063d3060d09c40f7f`
+- rustc: `4b5fa0c9e8728ad557ac46724cfeee63b8e5849dd3c3e93f9f21ff32967730df`
+
+An independent source reviewer reran the six Python fixture tests and found no
+blocker for this narrow role; the reviewer did not run native Cargo. The job
+subsequently failed at the existing missing-WASM-target guard; later package and
+native stages were skipped. This is partial evidence, never a green whole PR.
+
 ## Open questions and findings
 
-Actual provided Cargo sparse-index compatibility and resulting lock shape must
-be proved by the explicit native CI run after root source review. An unavailable
-network/socket/tool or protocol mismatch fails closed; retain diagnostics and
-fix the fixture under review, without acquiring tools/artifacts or a fallback.
+The actual operation proves this synthetic graph and these tool bytes only.
+Real SDK metadata resolution needs its own bounded source/graph profile; package
+acquisition, advisory review, installation and Worker build/runtime remain open.
+An unavailable network/socket/tool or protocol mismatch fails closed; retain
+diagnostics without acquiring tools/artifacts or a fallback.

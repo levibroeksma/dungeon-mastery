@@ -37,8 +37,8 @@ The existing closed Cargo fixture proves only its own synthetic operation.
 Write failing public-interface tests before the standard-library reader. Fixed
 canonical HTTPS endpoints only, no arbitrary URLs, inherited auth headers or
 redirects. Native proxy/CA behavior follows the existing registry client; it is
-not an OS network sandbox. Index limit4MiB,4096 versions and128KiB per line;
-API responses2MiB; at most256 declarations,512 feature names and512 values per feature. No pagination
+not an OS network sandbox. Index limit4MiB (web-sys only8MiB),4096 versions and128KiB per line;
+API responses2MiB; at most256 declarations,512 feature names (web-sys only4096) and512 values per feature. No pagination
 or unknown dependency/selected-index schema is silently accepted.
 
 The exact version API provides the explicit publication instant and checksum;
@@ -89,3 +89,20 @@ without an API-correlated compiler qualification claim.
 The stricter explicit-header reader passed a fresh real lookup again at
 2026-12-20T11:29:20.263292+00:00, still28 declarations/six features and the same
 selected version/checksum. This remains metadata-only evidence.
+
+## Scoped web-sys metadata compatibility
+
+The actual official web-sys index is4541522bytes,107versions, largest line54474
+bytes, maximum1727 feature names and seven values per feature (schema1). Its
+observed SHA-256 is`b517888bb837f19248bd85ca0f821b776409a5a254041943b337852b26475b95`.
+These generated interface metadata exceed the original4MiB/512-name bounds.
+Only this canonical package receives an8MiB index/4096-feature-name profile;
+other packages,128KiB lines,512 values/feature and2MiB API responses keep their
+existing bounds. A new test was Red for the larger named profile before the
+change, then Green; it also proves worker retains the smaller default bounds.
+
+An explicit fresh real lookup of web-sys0.3.107 passed at
+2026-12-20T12:42:45.593459Z:1727 features,3 dependency declarations, publication
+2026-10-30T06:15:08.844914Z and checksum
+`d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88`.
+This was metadata compatibility research, not a selected-lock/build approval.

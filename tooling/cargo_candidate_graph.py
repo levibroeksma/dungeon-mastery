@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from cargo_metadata_fixture import _tools, _fingerprint, qualify, FixtureRejected
 from cargo_sparse_metadata import (read_document, read_index, index_endpoint,
-                                   correlate_candidate, SparseRejected, MAX_INDEX_BYTES)
+                                   correlate_candidate, SparseRejected, index_byte_limit)
 from dependency_json import loads as read_json
 from dependency_metadata import validate_exact_candidate, validate_check_clock
 from dependency_registry import metadata_endpoint
@@ -140,12 +140,12 @@ class _Handler(BaseHTTPRequestHandler):
 
     def parse_request(self):
         if not super().parse_request():
-            self.server.gateway.failed = True
+            self.server.gateway.reject()
             return False
         return True
 
     def send_error(self, code, message=None, explain=None):
-        self.server.gateway.failed = True
+        self.server.gateway.reject()
         self._reply(False, b'')
 
     def _reply(self, allowed, body, media='text/plain'):
@@ -157,7 +157,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             self.wfile.write(body)
         except OSError:
-            self.server.gateway.failed = True
+            self.server.gateway.reject()
         self.close_connection = True
 
     def do_GET(self):
@@ -183,7 +183,7 @@ class _Handler(BaseHTTPRequestHandler):
             gateway.served_bytes += len(body)
             self._reply(True, body, 'application/json' if parsed.path == '/index/config.json' else 'text/plain')
         except (GraphRejected, SparseRejected, ValueError, OSError, TypeError):
-            gateway.failed = True
+            gateway.reject()
             self._reply(False, b'')
 
     do_CONNECT = do_POST = do_PUT = do_DELETE = do_HEAD = do_OPTIONS = do_PATCH = do_GET
@@ -195,7 +195,12 @@ class MetadataGateway:
     def __init__(self, *, deadline=None):
         self.deadline = time.monotonic() + BUDGET if deadline is None else deadline
         self.indexes = {}; self.requests = self.artifact_requests = self.served_bytes = 0
-        self.index_bytes = 0; self.failed = False; self.failure = 'request'
+        self.index_bytes = 0; self.failed = False; self.failure = 'request'; self.first_failure = None
+
+    def reject(self):
+        if not self.failed:
+            self.first_failure = self.failure
+        self.failed = True
 
     def __enter__(self):
         for unused in range(16):
@@ -219,7 +224,7 @@ class MetadataGateway:
         _require(path == '/index/' + endpoint.removeprefix('https://index.crates.io/'), 'gateway path')
         if package not in self.indexes:
             _require(len(self.indexes) < MAX_PACKAGES
-                     and self.index_bytes + MAX_INDEX_BYTES <= MAX_INDEX_TOTAL, 'index metadata budget')
+                     and self.index_bytes + index_byte_limit(package) <= MAX_INDEX_TOTAL, 'index metadata budget')
             self.failure = 'canonical index ' + package
             body = read_document(endpoint)
             _check_index_sources(body, package)
@@ -229,7 +234,7 @@ class MetadataGateway:
 
     def check(self):
         _remaining(self.deadline)
-        _require(not self.failed and self.artifact_requests == 0, 'gateway ' + self.failure)
+        _require(not self.failed and self.artifact_requests == 0, 'gateway ' + (self.first_failure or self.failure))
         return {'requests': self.requests, 'artifact_requests': self.artifact_requests,
                 'index_packages': len(self.indexes), 'index_bytes': self.index_bytes,
                 'served_bytes': self.served_bytes}

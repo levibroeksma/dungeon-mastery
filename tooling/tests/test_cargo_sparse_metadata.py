@@ -48,6 +48,37 @@ def ndjson(row):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_large_web_sys_metadata_has_a_scoped_profile_only(self):
+        row, api, deps = documents()
+        features = {'feature-' + str(i): [] for i in range(600)}
+        row['features'] = features; row.pop('features2'); row.pop('v')
+        api['version']['features'] = features
+        with self.assertRaises(SparseRejected):
+            correlate_candidate('worker', '0.9.0', ndjson(row), api, deps, NOW)
+        row['name'] = 'web-sys'; api['version']['crate'] = 'web-sys'
+        self.assertEqual(len(correlate_candidate('web-sys', '0.9.0', ndjson(row), api, deps, NOW)['features']), 600)
+        rows = [dict(row, vers='1.0.' + str(i), pubtime='x' * 48000) for i in range(90)]
+        body = b''.join(ndjson(r) for r in rows)
+        self.assertGreater(len(body), 4 * 1024 * 1024)
+        self.assertLess(len(body), 8 * 1024 * 1024)
+        self.assertEqual(len(read_index(body, 'web-sys')), 90)
+        class Response:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def geturl(self): return selected_url
+            def read(self, size): return body[:size]
+        for package, accepted in (('web-sys', True), ('worker', False)):
+            selected_url = index_endpoint(package)
+            response = Response(); response.headers = Message()
+            response.headers['Content-Type'] = 'text/plain'
+            response.headers['Content-Length'] = str(len(body))
+            with patch('cargo_sparse_metadata.build_opener') as opener:
+                opener.return_value.open.return_value = response
+                if accepted: self.assertEqual(read_document(selected_url), body)
+                else:
+                    with self.assertRaises(SparseRejected): read_document(selected_url)
+
     def test_names_and_all_canonical_sparse_path_lengths(self):
         for name, suffix in [('a', '1/a'), ('ab', '2/ab'), ('abc', '3/a/abc'),
                              ('worker', 'wo/rk/worker'), ('serde_json', 'se/rd/serde_json')]:

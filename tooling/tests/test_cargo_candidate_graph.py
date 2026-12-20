@@ -113,6 +113,14 @@ class LockTests(unittest.TestCase):
 
 
 class GatewayTests(unittest.TestCase):
+    def test_first_failure_is_retained_after_a_later_valid_index(self):
+        with patch('cargo_candidate_graph.read_document', side_effect=[b'not json', index('worker-macros')]):
+            with MetadataGateway() as gateway:
+                self.assertEqual(request(gateway, '/index/wo/rk/worker'), (403, b''))
+                self.assertEqual(request(gateway, '/index/wo/rk/worker-macros')[0], 200)
+                with self.assertRaisesRegex(GraphRejected, 'canonical index worker'):
+                    gateway.check()
+
     def test_config_and_exact_canonical_index_route_serve_metadata_only(self):
         body = index()
         with patch('cargo_candidate_graph.read_document', return_value=body) as provider:

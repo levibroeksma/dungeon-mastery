@@ -112,3 +112,22 @@ The native route emits a clearly labeled lock-only summary after actual
 no-artifact/output checks, before API corroboration. A later metadata/age failure
 still exits nonzero; that summary is never complete-candidate or install proof.
 Only the final full report establishes this limited corroboration result.
+
+## First actual native invocation and compatibility follow-up
+
+[Run50626035245](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50626035245),
+job156214065002/head6ebd81f3d1d3a7857e5724f7d5ac6a1f69dd7bdd,
+passed398 Python tests, fresh source review, closed Cargo qualification and the
+actual native core, then blocked with `gateway request` before a valid lock-only
+summary. The target check and later steps were skipped. No native SDK graph or
+installation result was established. No raw native/provider output was exposed.
+
+A rejected canonical index could be obscured by a later successful request
+resetting the diagnostic. A new Red test preserved that sequence; the gateway
+now retains its FIRST sanitized failure until cleanup. The conservative failure
+result itself was always retained. The reader's explicit web-sys-only metadata
+profile was extended from actual bounded metadata measurements; the total64MiB
+index admission check uses each package's bound before retrieval. Unknown
+sources/schemas still reject before reaching Cargo. Both new regressions pass;
+actual fixed SDK observation must run again, without assuming the first generic
+failure's precise cause or reusing an old qualification as approval.

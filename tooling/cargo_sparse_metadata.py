@@ -19,6 +19,9 @@ MAX_VERSIONS = 4096
 MAX_LINE_BYTES = 128 * 1024
 MAX_DEPENDENCIES = 256
 MAX_FEATURES = 512
+# Bounded exception for the observed SDK dependency's generated interface metadata.
+INDEX_BYTE_LIMITS = {'web-sys': 8 * 1024 * 1024}
+FEATURE_NAME_LIMITS = {'web-sys': 4096}
 CANONICAL_REGISTRY = 'https://github.com/rust-lang/crates.io-index'
 _NAME = re.compile(r'[a-z][a-z0-9_-]{0,63}\Z')
 
@@ -50,8 +53,8 @@ def _strings(value):
     return sorted(values)
 
 
-def _features(value):
-    _require(type(value) is dict and len(value) <= MAX_FEATURES)
+def _features(value, max_names=MAX_FEATURES):
+    _require(type(value) is dict and len(value) <= max_names)
     return {_text(key): _strings(items) for key, items in value.items()}
 
 
@@ -66,11 +69,15 @@ def index_endpoint(package):
     return 'https://index.crates.io/' + prefix + '/' + package
 
 
+def index_byte_limit(package):
+    return INDEX_BYTE_LIMITS.get(_name(package), MAX_INDEX_BYTES)
+
+
 def _transport_profile(url):
     _require(type(url) is str)
     if url.startswith('https://index.crates.io/'):
         _require(url == index_endpoint(url.rsplit('/', 1)[-1]))
-        return MAX_INDEX_BYTES, 'text/plain'
+        return index_byte_limit(url.rsplit('/', 1)[-1]), 'text/plain'
     match = re.fullmatch(r'https://crates.io/api/v1/crates/([^/]+)/([^/]+)(/dependencies)?', url)
     _require(match)
     package, version, suffix = match.groups()
@@ -111,7 +118,7 @@ def read_index(body, package):
     """Bounded raw records; only exact selected records are semantically corroborated."""
     try:
         _name(package)
-        _require(type(body) is bytes and 0 < len(body) <= MAX_INDEX_BYTES)
+        _require(type(body) is bytes and 0 < len(body) <= index_byte_limit(package))
         lines = body.splitlines()
         _require(0 < len(lines) <= MAX_VERSIONS)
         records = {}
@@ -185,11 +192,12 @@ def correlate_candidate(package, version, index_body, version_doc, dependencies_
         _require(type(checksum) is str and re.fullmatch(r'[0-9a-f]{64}', checksum)
                  and checksum == parent.get('checksum')
                  and type(parent.get('id')) is int and parent['id'] > 0)
-        features = _features(row.get('features'))
-        second = _features(row.get('features2', {}))
+        feature_limit = FEATURE_NAME_LIMITS.get(package, MAX_FEATURES)
+        features = _features(row.get('features'), feature_limit)
+        second = _features(row.get('features2', {}), feature_limit)
         _require(not (features.keys() & second.keys()) and (not second or row.get('v') == 2))
         features.update(second)
-        _require(len(features) <= MAX_FEATURES and features == _features(parent.get('features')))
+        _require(len(features) <= feature_limit and features == _features(parent.get('features'), feature_limit))
         _require(type(row.get('deps')) is list and len(row['deps']) <= MAX_DEPENDENCIES
                  and type(dependencies_doc) is dict and dependencies_doc.keys() == {'dependencies'}
                  and type(dependencies_doc['dependencies']) is list

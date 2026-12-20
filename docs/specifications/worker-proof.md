@@ -100,3 +100,49 @@ tools, target, packages and inputs and check their integrity around execution.
 Source review: [release manifest](https://github.com/cloudflare/workers-rs/blob/fcc2fae203cf6d3f9f1e074713772cfafc9793e5/Cargo.toml),
 [target helper](https://github.com/cloudflare/workers-rs/blob/fcc2fae203cf6d3f9f1e074713772cfafc9793e5/worker-build/src/build/target.rs),
 [binary lookup](https://github.com/cloudflare/workers-rs/blob/fcc2fae203cf6d3f9f1e074713772cfafc9793e5/worker-build/src/binary.rs).
+
+## Missing target: fixed read-only component review
+
+CI at #83 head5ca5b66 proved its WASM target directory absent before acquisition.
+The prior actual native log identifies provided rustc1.100.1(20ddd01712026-11-25).
+A fixed `rust_component.py` review will examine only the matching official
+rust-std1.100.1 wasm32-unknown-unknown component. It cannot install it, execute
+installer scripts, modify a sysroot or authorize a later build.
+
+Before artifact acquisition, require fresh strict canonical HTTPS responses for
+Rust's exact GitHub release and official version manifest, the literal release ID,
+publication instant, target, release/compiler string and manifest SHA-256.
+Apply the existing explicit UTC publication check (at least48elapsedhours).
+A date-only manifest field is not substituted for a publication instant.
+The exact gzip artifact URL/SHA-256 must match both reviewed literals and manifest.
+No current hash is calculated and silently treated as approved policy.
+
+After that metadata boundary, acquire bounded artifact bytes for read-only review,
+check their exact literal hash before decompression, then inventory bounded regular
+archive members without extracting or running them. Reject links, duplicates,
+traversal, unknown selected data forms and unsupported component lists. Inspect
+installer metadata and selected library-file declarations for a complete internal
+inventory. The compiled standard-library component is not a crates.io dependency
+graph: its release component and bundled files require separate proof. No claim
+of a supported complete profile is made until real archive layout and dependencies
+have been reviewed. Target content, execution/advisory findings and actual private
+materialization/build remain open; age/source/hash alone never mean safe.
+
+Synthetic fixtures test metadata drift, missing/young/future publication, source
+substitution, altered archive bytes and unsafe/incomplete archive content. These
+fixtures grant no real component approval. No real artifact may be fetched until
+metadata checks pass; no installation path is introduced by this review slice.
+
+The first real xz read matched its reviewed SHA-256 but exceeded the128MiB
+decoder memory cap. Nothing was extracted or installed. The fixed profile now
+selects the separately hashed official gzip variant from the same literal-bound
+manifest, with a bounded256MiB decompressed output and gzip's bounded window.
+It does not increase the xz limit or accept a downloaded hash as new policy.
+
+The fixed gzip read-only route subsequently passed on2026-12-20T04:21:37.073124Z:
+54 library files, 104,294,400 decompressed bytes, exact component file inventory,
+no filesystem extraction or execution. See the
+[bounded evidence and remaining limits](../supply-chain/rust-std-component-review.md).
+Ten new focused cases and373 full local boundary tests pass. The executable
+still reports `read-only-component-inventory-not-install-approval`; this result
+does not remove the existing missing-target CI blocker or complete #25.

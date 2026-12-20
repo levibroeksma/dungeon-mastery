@@ -70,3 +70,9 @@ without starting a process or installing missing targets. A successful observati
 is not tool qualification, ABI compatibility or Worker build/runtime proof. See
 [the active specification](../docs/specifications/worker-proof.md). Missing inputs
 block; do not run a build helper that repairs them by downloading packages.
+
+`python3 tooling/rust_component.py` reviews only the fixed official Rust1.100.1
+WASM standard-library gzip component. Fresh literal-bound release/manifest/age
+checks precede artifact acquisition, then exact bytes precede bounded in-memory
+inventory. It cannot extract/install files, start tools or authorize a build.
+See [evidence and open boundaries](../docs/supply-chain/rust-std-component-review.md).

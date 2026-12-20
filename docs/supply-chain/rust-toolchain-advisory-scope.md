@@ -122,3 +122,13 @@ remain open. No additional owner decision or access is requested by this review.
 [rustsec-policy]: https://github.com/RustSec/advisory-db/blob/c5d0516f42507460e57f18636b3dccc07e4344cb/CONTRIBUTING.md
 [target]: https://github.com/rust-lang/rust/blob/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/src/doc/rustc/src/platform-support/wasm32-unknown-unknown.md
 [miri]: https://github.com/rust-lang/blog.rust-lang.org/blob/2481c3f4704acf1c747d38188013113312cea3a8/content/github-actions-leaking-secrets-when-miri-output-is-cached.md
+
+## Persisted lexical source inventory
+
+The [complete candidate manifest](rust-toolchain-candidate-manifest.md) now
+retains all137 pinned candidate paths/blob IDs/reasons and the previously missing
+31-file non-CVE soundness subset. Its fresh enumeration verified788/788 Markdown
+files from the same source pin at2026-12-20T21:20:06Z, reproducing32 CVE pages and
+26 case-normalized IDs. This repairs source-inventory reproducibility. It does
+not complete the semantic/version/role disposition of those candidates, prove
+all linked issue histories or turn an unchanged-tree check into clearance.

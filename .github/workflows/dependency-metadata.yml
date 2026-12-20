@@ -78,7 +78,7 @@ jobs:
           cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
           test -x "${cargo_bins[0]}"
           python3 tooling/worker_preflight.py --rust-bin "$(dirname "${cargo_bins[0]}")"
-      - name: Verify bounded toolchain setup and block application packages
+      - name: Verify bounded toolchains and dependency-free core setup
         shell: bash
         run: |
           set -euo pipefail

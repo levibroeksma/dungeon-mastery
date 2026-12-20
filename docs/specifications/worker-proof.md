@@ -182,3 +182,20 @@ missing-tool error are not substitutes for actual native results.
 Acceptance assertions: no external lock inventory; architecture role `core`
 without forbidden dependencies; public contract test; all native stages pass;
 original source/lock unchanged. Worker/WASM/runtime and whole #25 remain open.
+
+Actual native Red: [run50613154988](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50613154988),
+job156173863704, head`4ad3be3352cfd39e3b51ace5eb589b36753aae9f`,
+passed380 Python boundaries, fresh repository review, synthetic Cargo qualification
+and native format, then failed at the clippy/compilation stage with the public API
+absent (`BLOCKED: Rust check failed: clippy`). Only the typed enum and pure function
+are added for Green; the existing public assertion is unchanged. The native runner
+suppresses compiler output by policy, so no raw diagnostic or extra test-count
+claim is made. Green evidence follows in the live PR after actual CI verification.
+
+Read-only review found the initial package/lock/core role and existing native
+profile consistent with ADR0002. The later root workspace must absorb this same
+package and consolidate its lock; do not retain a second application workspace.
+The bootstrap binding passed with fixed inputs and rejected either changed file
+in a disposable copy. Current architecture inspection owns one manifest/two Rust
+source files and reports no findings; this is direct-declaration/source-size
+coverage, not Rust semantic or transitive-package analysis.

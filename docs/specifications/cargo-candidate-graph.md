@@ -213,3 +213,18 @@ The generic stage hid its specific rejection. A new Red boundary assertion
 requires fixed allowlisted diagnostic labels for known fixture failures;
 unknown exception text remains hidden, with no raw native/provider output.
 The operation still blocks; the next actual CI must establish the cause.
+
+Run50647030247/job156279854184/heada43598b0c54ec59c433d2971f5998940cb7a4b8b
+passed405 boundaries, security review, unfiltered qualification and native core;
+the new fixed diagnostic identifies a native command exit inside the filtered
+fixture, not a completed SDK or target observation. No raw output is exposed.
+Fresh canonical index reads for worker and smallvec show UTC second timestamps
+with literal Z (for example smallvec1.16.7:2026-12-19T09:16:56Z). The synthetic
+filtered case alone had introduced fractional-second/+00:00 timestamp hints.
+Align that case with the actually observed canonical form; keep all other raw
+row fields, the strict filter, default unfiltered case and real API48h gate.
+This is a protocol compatibility hypothesis until the next real native proof,
+not evidence of Cargo's exact parsing error. A new initially Red pure assertion
+binds the fixture's timestamp form and unchanged non-time fields. The bounded
+lock-only progress record now also retains the successful filtered qualification
+profile/leaf/exclusion/lock hash, so later API failures cannot hide that evidence.

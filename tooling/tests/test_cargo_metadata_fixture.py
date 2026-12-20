@@ -1,4 +1,5 @@
 """Synthetic boundary tests only; discovery must never execute native Cargo."""
+from datetime import datetime, timezone
 import http.client
 import json
 from pathlib import Path
@@ -8,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import cargo_metadata_fixture as fixture_module
 from cargo_metadata_fixture import (
     FixtureRejected, SparseFixture, qualify, qualify_age_filtered, validate_lock, CHECKSUMS, SOURCE,
 )
@@ -26,6 +28,20 @@ def valid_lock():
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_filtered_fixture_uses_observed_canonical_utc_second_timestamps(self):
+        checked = datetime(2026, 12, 20, 16, 0, 0, 123456, tzinfo=timezone.utc)
+        with SparseFixture() as fixture:
+            path = '/index/me/ta/metadata-fixture-leaf'
+            original = fixture.documents[path]
+            filtered, excluded = fixture_module._age_filtered_leaf(original, checked)
+            kept = json.loads(filtered)
+            self.assertEqual(kept['vers'], '1.0.0')
+            self.assertEqual(kept['pubtime'], '2026-12-18T15:00:00Z')
+            self.assertEqual([row['version'] for row in excluded], ['1.1.0'])
+            self.assertEqual(excluded[0]['index_pubtime'], '2026-12-20T15:00:00Z')
+            unchanged = dict(kept); unchanged.pop('pubtime')
+            self.assertEqual(unchanged, json.loads(original.splitlines()[0]))
+
     def test_filtered_qualification_keeps_default_lock_contract_and_starts_no_unknown_tools(self):
         original = valid_lock(); old = original.replace(b'1.1.0', b'1.0.0')
         validate_lock(original)

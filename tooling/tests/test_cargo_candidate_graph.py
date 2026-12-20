@@ -274,7 +274,7 @@ class NativeBoundaryTests(unittest.TestCase):
                     return ''
                 proof = {'tools': TOOL_HASHES, 'versions': {},
                     'profile': 'synthetic-cargo-generate-lockfile-age-filtered-only',
-                    'leaf_version': '1.0.0', 'excluded_versions': ['1.1.0']}
+                    'leaf_version': '1.0.0', 'excluded_versions': ['1.1.0'], 'lock_sha256': 'f' * 64}
                 stats = {'requests': 0, 'artifact_requests': 0, 'index_packages': 0,
                     'index_bytes': 0, 'served_bytes': 0,
                     'pruned_index_versions': [{'synthetic': 'x' * 1000}] * 10000}
@@ -292,6 +292,8 @@ class NativeBoundaryTests(unittest.TestCase):
                     summary = json.loads(capture.getvalue())
                     self.assertEqual(summary['http']['pruned_index_versions_count'], 10000)
                     self.assertNotIn('pruned_index_versions', summary['http'])
+                    self.assertEqual(summary['selection_qualification']['leaf_version'], '1.0.0')
+                    self.assertEqual(summary['selection_qualification']['lock_sha256'], 'f' * 64)
 
     def test_invalid_or_unknown_tool_bytes_start_no_process_or_socket(self):
         with tempfile.TemporaryDirectory() as temporary:

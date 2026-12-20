@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from native_process import NativeProcessRejected, run_captured
 from cargo_sparse_metadata import filter_recent_index
+from dependency_metadata import validate_check_clock
 
 SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
 NAMES = tuple('metadata-fixture-' + suffix for suffix in
@@ -254,6 +255,17 @@ def _fingerprint(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def _age_filtered_leaf(body, checked):
+    """Fixed synthetic leaf hints use observed canonical index timestamp shape."""
+    checked = validate_check_clock(checked)
+    rows = [json.loads(line) for line in body.splitlines()]
+    for row in rows:
+        published = checked - timedelta(hours=49 if row['vers'] == '1.0.0' else 1)
+        row['pubtime'] = published.isoformat(timespec='seconds').replace('+00:00', 'Z')
+    original = b''.join((json.dumps(row) + '\n').encode() for row in rows)
+    return filter_recent_index(original, 'metadata-fixture-leaf', checked)
+
+
 def _qualify(cargo, rustc, *, age_filter):
     """Explicit native proof only; does not authorize any real SDK graph resolution."""
     try:
@@ -274,11 +286,7 @@ def _qualify(cargo, rustc, *, age_filter):
                 if age_filter:
                     checked = datetime.now(timezone.utc)
                     index_path = _index_path('metadata-fixture-leaf')
-                    rows = [json.loads(line) for line in fixture.documents[index_path].splitlines()]
-                    for row in rows:
-                        row['pubtime'] = (checked - timedelta(hours=49 if row['vers'] == '1.0.0' else 1)).isoformat()
-                    original = b''.join((json.dumps(row) + '\n').encode() for row in rows)
-                    filtered, rejected = filter_recent_index(original, 'metadata-fixture-leaf', checked)
+                    filtered, rejected = _age_filtered_leaf(fixture.documents[index_path], checked)
                     excluded = [row['version'] for row in rejected]
                     _require(excluded == ['1.1.0'] and len(filtered) <= MAX_RESPONSE, 'Synthetic filter mismatch')
                     fixture.documents[index_path] = filtered

@@ -329,6 +329,8 @@ def observe(cargo, rustc):
                 progress_http['pruned_index_versions_count'] = len(stats['pruned_index_versions'])
                 progress_line = json.dumps({'profile': 'observed-sdk-lock-only-not-corroboration',
                     'registry_records': len(graph) - 1, 'tools': hashes,
+                    'selection_qualification': {key: qualification[key] for key in
+                        ('profile', 'leaf_version', 'excluded_versions', 'lock_sha256')},
                     'manifest_sha256': hashlib.sha256(MANIFEST).hexdigest(),
                     'lock_sha256': hashlib.sha256(lock).hexdigest(),
                     'http': progress_http, 'build_marker_absent': True}, sort_keys=True)

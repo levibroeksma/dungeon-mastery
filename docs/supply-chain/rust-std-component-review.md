@@ -59,11 +59,13 @@ This correlates content, not the identity of an installed executable.
 
 ## Open boundaries
 
-Before any materialization or build, qualify the exact compiler and target,
-establish applicable advisory
-coverage, define private data-only destination/integrity checks and prove the
-execution boundary with negative fixtures. Do not query an invented `rust-std`
-crate name and interpret an empty result as toolchain security clearance.
+This component reader remains read-only. The separate
+[fixed private first-party WASM profile](../specifications/private-rust-wasm-probe.md#actual-native-qualification)
+now has actual gated materialization, negative compile and positive compile/link
+evidence for its exact provided tools, source/component bytes and disposable
+destination. This closes that operation only; later builds must repeat every
+applicable gate. Do not query an invented `rust-std` crate name and interpret an
+empty result as toolchain security clearance.
 SDK Cargo features/transitives, macros/build code, bindgen, Wrangler/workerd and
 actual local Worker behavior still require their complete proof. This review
 introduces no installer, download fallback, gate waiver or saved approval flag.

@@ -165,3 +165,36 @@ mocked negatives are not evidence that actual compiler output or native linking
 has passed. Fresh repository security review, combined regression checks,
 coordinator source review and explicit native CI remain necessary before real
 operation or any native-success claim. The existing Worker-target blocker stays.
+
+## Actual native qualification
+
+[CI50724899277](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50724899277),
+job156525387731/head9f8fe42fe2f0b6d5392a2a582872491a592b6c96, passed441
+Python tests and fresh repository security review before this real operation.
+The combined capture correction had actual failed-output Red→Green fixtures;
+an independent final source reviewer found no additional material gap. Neither
+review nor synthetic tests were reported as native qualification.
+
+The actual probe ran2026-12-21T04:02:27.034407Z–04:02:32.637311Z. Fresh
+source/finding, provided-tool and exact component gates passed before writing.
+Metadata age was checked at04:02:28.606546Z and again before writing at
+04:02:31.535434Z. All54 validated target libraries entered only the disposable
+private sysroot; no installer overlay/script or provided sysroot was written.
+
+The fixed invalid source failed with bounded decodable native output and
+reason=exit. The actual pure core then compiled as an rlib and the fixed
+health-export probe linked as a cdylib. The result had a valid version1 WASM
+header and1614768bytes, SHA-256
+`e3a5efba7d19063c9d2df5c5b076fc35d5712de5a9720a264165f521967b8d80`.
+The core rlib SHA-256 was
+`e7b4562eb96010e9c385d75aaea7a5fe99a7ead69f10db1f94828b66bba44250`.
+Final tool/linker/core bindings matched, the provided WASM target stayed absent,
+and the private directory was removed before a success report was returned.
+
+The unchanged subsequent provided-target guard failed at04:02:32.7072618Z;
+later steps were skipped. Identity50724899271 and IDregistry50724899362 passed.
+**Whole CI remains red, PR83 draft, and all complete issue25 criteria open.**
+This proves only the fixed first-party WASM compile/link operation, without
+executing the WASM or proving SDK, bindings, HTTP or a local Worker runtime.
+A later operation must repeat its entire applicable gate; this historical
+report is no reusable installation or execution permit.

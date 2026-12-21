@@ -1,7 +1,9 @@
 # Local Rust Worker proof
 
-Task #25 / E01-M05-02. Investigation started; no package, build or runtime
-approval has been granted. Direct predecessor #82, branch
+Task #25 / E01-M05-02 remains draft. Native pure-core checks and the
+[fixed private first-party WASM probe](private-rust-wasm-probe.md#actual-native-qualification)
+have actual CI evidence. Official SDK build, bindings, local Worker runtime and
+whole-task acceptance remain open. Historical starting predecessor #82, branch
 feat/e01-target-lock-governance, head 679a78681d2fcdd96075d8cfef18200791f6c0a8.
 Root main dfe819c41e7e114975b07c2653b223ad4613d592. Full actual #82 CI 50547391941
 passed before this worktree was created. A resulting child targets that concrete

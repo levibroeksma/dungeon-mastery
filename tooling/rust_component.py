@@ -90,8 +90,8 @@ def inspect_metadata(release, manifest, checked):
     return published
 
 
-def _inspect_archive(body):
-    """Bounded inert inventory. Never extract files, execute scripts or qualify libraries."""
+def _archive_contents(body):
+    """One bounded parser; return inert inventory and selected bytes, never write/run."""
     _require(type(body) is bytes and len(body) <= MAX_ARCHIVE)
     decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
     expanded = decoder.decompress(body, MAX_EXPANDED + 1)
@@ -137,9 +137,24 @@ def _inspect_archive(body):
     _require(all(any(PurePosixPath(name).name.startswith('lib' + role + '-')
                      and name.endswith('.rlib') for name in selected)
                  for role in ('core', 'alloc', 'std', 'compiler_builtins')))
-    return {'library_files': {name: hashlib.sha256(content).hexdigest() for name, content in sorted(selected.items())},
+    inventory = {'library_files': {name: hashlib.sha256(content).hexdigest() for name, content in sorted(selected.items())},
             'inert_overlay': {name: hashlib.sha256(content).hexdigest() for name, content in sorted(files.items())
                              if name not in selected}, 'expanded_bytes': len(expanded)}
+    return inventory, selected
+
+
+def _validated_archive(body):
+    """Private data parser for reviewed callers; no checksum/admission/write authority."""
+    try:
+        return _archive_contents(body)
+    except ComponentRejected:
+        raise
+    except (OSError, ValueError, TypeError, KeyError, EOFError, tarfile.TarError, zlib.error):
+        raise ComponentRejected('Rust component archive unavailable or unsupported; nothing extracted') from None
+
+
+def _inspect_archive(body):
+    return _validated_archive(body)[0]
 
 
 def inspect_archive(body):

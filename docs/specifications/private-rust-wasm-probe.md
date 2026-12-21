@@ -1,10 +1,11 @@
 # Fixed private Rust WASM qualification probe
 
-Planned bounded internal #25 profile, draft #83. Specification only: no target
-materializer, compiler/linker invocation or installation permission is implemented
-by this document. It consumes the preceding metadata/finding evidence as inputs
-to a future fresh gate, never as saved JSON approval. The actual Worker adapter,
-SDK build, runtime and issue acceptance criteria remain separate.
+Bounded internal #25 profile, draft #83. The public `qualify(cargo, rustc)`
+operation and CLI accept only physical `--cargo` and `--rustc` paths. No saved
+report, clock, URL, output-root, keep, skip or permit override exists. Every
+invocation repeats the entire gate; a preceding report is never authorization.
+The actual Worker adapter, SDK build, runtime and issue acceptance criteria
+remain separate.
 
 ## Goal and exact scope
 
@@ -69,7 +70,7 @@ remove private sources/libraries/output on success or failure.
 
 | Changed or failing condition | Required outcome |
 | --- | --- |
-| Unknown/changed/linked tool, wrong compiler commit or unsupported host | Reject before source/archive acquisition or execution |
+| Unknown/changed/linked tool, wrong compiler commit or unsupported host | Reject before source/archive acquisition or compile/link execution; only fixed qualified metadata commands precede report validation |
 | Known affected/unresolved std condition, changed source, unavailable source | Reject independently of age/hash; no materialization |
 | Publication47h59m, invalid/future time, wrong release/manifest | Reject before artifact acquisition |
 | Changed archive bytes, undeclared member, traversal/link or oversized content | Reject before target writes |
@@ -83,3 +84,84 @@ mocked negative fixtures cannot replace actual provided-tool CI; explicit native
 CI is required after source review and fresh repository security checks. Keep
 the existing Worker-target blocker until the actual Worker build/runtime profile
 replaces it with at least equivalent fail-closed evidence, not to obtain green CI.
+
+
+## Concrete admission and execution bindings
+
+The first operation checks physical same-bin Cargo/rustc ELF files against the
+existing literal tool hashes, before observation, source lookup or any process.
+Fresh provided-tool observation must bind Rust1.100.1/full commit
+`20ddd01716a87c0fcf06ae4752d85a4abc15bcdf`, LLVM23.1.5 and
+`x86_64-unknown-linux-gnu`. The only linker is the physical executable at
+`lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld` below that sysroot:
+11880816 bytes, SHA256
+`120244daa0405182e67b8057e49b553695f9f44f9aff09e885d82c305e32ff61`.
+The provided WASM target must be absent before and after this initial profile;
+present or linked target paths reject without repair or modification.
+
+The actual domain Cargo.toml and lib.rs bytes must respectively match SHA256
+`ed166c8f7366920550e1ba32af0ece99395e809571edbab0ef0a90949fb5c284` and
+`29bc3b4bc70218b4b08a6d2c2a42fd68b96c288a3568ef2cea12f15320bb7c9a`.
+Fresh six-finding reports must contain exactly the reviewed IDs, stable1.100.1
+WASM classifications, official source identities and bounded current invocation
+timestamps. Repeat that source review after archive validation and before target
+writes; recheck metadata age, tool/linker/target and actual core bytes then too.
+The fixed authenticated archive must contain exactly54 selected libraries.
+Only validated selected bytes enter a new0700 TemporaryDirectory, below
+`lib/rustlib/wasm32-unknown-unknown/lib`; no inert overlay is materialized.
+
+The fixed negative source uses compile_error and must produce a native **exit**
+failure. Timeout/unavailable/output rejection or unexpected success never counts
+as negative proof. Then compile the actual core as dungeon_mastery_domain rlib
+and a fixed cdylib export mapping health_check/Healthy to u32 200. Every direct
+rustc argument list specifies target, edition2021, private sysroot, absolute
+measured linker, panic=abort, debuginfo=0 and private output. No shell is used.
+Allowlisted environment variables select fresh private HOME, TMPDIR, CARGO_HOME
+and target paths and exclude credentials, wrappers and inherited compiler flags.
+
+Admission/execution has a monotonic300-second budget, checked between all stages
+and before writing; each native process has at most30 seconds and a16KiB capture
+limit. Existing metadata/archive/member/expansion limits remain unchanged. This
+is not a hard network/process sandbox: source socket timeouts are per operation,
+and native output is checked after exit by the existing capture helper. The
+budget cannot interrupt a currently blocked provider call. WASM output must be a
+physical regular file, at most16MiB and larger than the eight-byte version1 header;
+report its SHA256, exact commands and frozen input/component/source bindings.
+Success is returned only after final input/tool/linker/target drift checks and
+private cleanup. Fixed stage labels suppress raw provider/compiler diagnostics.
+All exceptional paths clean the disposable private tree; no success report can
+stand for Worker SDK compilation, runtime behavior or complete issue25 acceptance.
+
+
+## Implementation fixture evidence and pending native proof
+
+The public-boundary test was actually Red with ModuleNotFoundError while
+private_rust_wasm was absent. The focused suite now has13 passing tests: synthetic
+archive parser/writer checks and deliberately mocked negative orchestration only.
+No test returns successful whole-operation qualification. Actual metadata fixture
+checks prove47h59 rejects before artifact acquisition and48h reaches acquisition,
+where deliberately wrong bytes still reject before writing. Changed source,
+finding, tool/core bindings, checksum/inventory and repeated-source failures
+withhold target writes. Unexpected negative success, unavailable/output failure,
+positive compile/link failure, malformed WASM and final drift all clean private
+synthetic data. No actual provider, component download or compiler was invoked.
+
+A malformed nested Rust version record reproduced an escaping AttributeError
+before the dict guard; the same negative case is now Green. Another actual Red
+case made classifier and report agree on an unresolved finding and showed three
+mocked component reads; explicit six IDs plus addressed/not-applicable statuses
+now block before the first read. HTTP transport failure is covered by a fixed
+component-metadata stage without raw exception text. The original read-only
+component's11 regression tests retain their public result and rejection behavior.
+One shared bounded parser now returns private selected byte data for this caller;
+its public inventory reader still never writes or authorizes installation.
+
+Coordinator review identified that the existing native capture helper checked
+nonzero exit before output limits/UTF-8 validation. The coordinator owns the
+separate test-first correction: oversized and malformed failed-process captures
+must not become reason=exit negative proof. This probe strictly requires exit
+and depends on that correction in the combined reviewed change. Its isolated
+mocked negatives are not evidence that actual compiler output or native linking
+has passed. Fresh repository security review, combined regression checks,
+coordinator source review and explicit native CI remain necessary before real
+operation or any native-success claim. The existing Worker-target blocker stays.

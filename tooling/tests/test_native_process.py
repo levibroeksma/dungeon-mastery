@@ -49,6 +49,19 @@ class CaptureTests(unittest.TestCase):
         with self.assertRaises(NativeProcessRejected):
             self.run_python('import os; os.write(1,"é".encode())', max_output_bytes=1)
 
+    def test_nonzero_exit_requires_bounded_decodable_output(self):
+        # Failed output must not qualify as an expected negative compile when
+        # capture itself violates the command's output contract.
+        for output, expected in ((b'abcde', 'output'), (b'\xff', 'unavailable'),
+                                 (b'abcd', 'exit')):
+            with self.subTest(expected=expected):
+                source = f'import os,sys; os.write(1,{output!r}); sys.exit(7)'
+                with self.assertRaises(NativeProcessRejected) as rejected:
+                    self.run_python(source, max_output_bytes=4)
+                self.assertEqual(rejected.exception.reason, expected)
+                self.assertNotIn('abcde', str(rejected.exception))
+                self.assertNotIn('xff', str(rejected.exception))
+
     def test_invalid_utf8_is_rejected_without_raw_bytes(self):
         with self.assertRaises(NativeProcessRejected) as rejected:
             self.run_python('import os; os.write(1,b"\\xff")')

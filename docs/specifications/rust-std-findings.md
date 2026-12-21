@@ -70,3 +70,30 @@ read, source identities and clock failures without forwarding any response or
 exception text. New diagnostic assertions were actually Red for a synthetic
 private source error and a backwards-clock failure; only fixed labels now
 escape the review wrapper. Pure public parser errors retain their fixed text.
+
+## Actual source observation
+
+[CI50722679452](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50722679452),
+job156518321852, head4e5febc688d0be95c5820f56a77c0753f4d84042,
+passed427 Python tests and fresh repository security review before running this
+profile against the live canonical sources. The actual UTC interval was
+2026-12-21T03:40:37.328203Z–03:40:38.014673Z. All six fixed findings had their
+expected scoped dispositions: four addressed and the two Windows findings
+not applicable to the fixed stable1.100.1 WASM target.
+
+The complete1540-entry blog tree retained reviewed content tree
+`e4f472bdf8bdc5c038ed53dc94f654b3a81d445e` and all nine source blob identities;
+the historical RustSec record retained `87c118e5fa34e3619983f20cd95ec4d856782ff3`.
+Actual response SHA-256 bindings were:
+
+| Fixed source | Response SHA-256 |
+| --- | --- |
+| Official Rust blog recursive tree | `dd951721b713389467fa69ec6925a794b3f3d6bd10b8ac0b0cc963316aa11a98` |
+| Historical RustSec std record | `7e73dc8fe8fce519b30ae5e67c6c13bbc2fddec7f6d24a11a84487a4deeeab82` |
+
+Original Cargo qualification, native core, provided-tool observation, SDK and
+workspace metadata profiles also passed. The unchanged Worker-target guard then
+failed at03:41:20Z because the WASM target was absent; later steps were skipped.
+Identity50722679445 and IDregistry50722679439 passed. Whole CI remains red and
+PR83 draft. This live read is historical evidence only, never a reusable permit
+for component acquisition, materialization, compilation or Worker execution.

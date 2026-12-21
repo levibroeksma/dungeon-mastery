@@ -46,6 +46,13 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/security_review.py --project . --npm-runtime-caret --npm-runtime-peers
+      - name: Verify fixed std finding conditions and current official source identities
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/rust_std_findings.py
       - name: Qualify provided Cargo metadata-only resolution with a closed fixture
         shell: bash
         env:

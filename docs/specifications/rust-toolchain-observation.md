@@ -62,3 +62,38 @@ self-report stage. The observer now wraps failures with only literal stage label
 (provided tools, each self-report, sysroot, private outputs, tool drift, linker
 drift); the same case is Green and synthetic raw error text remains suppressed.
 Direct parser failures remain fixed, without supplied-record text.
+
+
+## Actual provided-tool observation
+
+[Run50694894771](https://github.com/levibroeksma/dungeon-mastery/actions/runs/50694894771),
+job156430350256/head d9fdda67e698789bf60b8aa2782099de67e4f32b, passed418
+Python tests, fresh security review, original qualification, native core and
+this explicit observation at2026-12-20T23:30:25.097360Z. The three fixed native
+commands completed without private files/outputs; physical tool hashes matched
+before/after. This is actual CLI evidence, not a parser fixture or mocked run.
+
+| Observed item | Result |
+| --- | --- |
+| Cargo self-report | 1.100.1, commit3acc79c0c841844675bc53a605922dbfc441e750, date2026-11-05 |
+| Rustc self-report | 1.100.1, commit20ddd01716a87c0fcf06ae4752d85a4abc15bcdf, date2026-11-25 |
+| Host | x86_64-unknown-linux-gnu |
+| LLVM self-report | 23.1.5 |
+| Cargo libgit2 self-report | 1.9.6 (sys:0.21.0 vendored) |
+| Cargo libcurl self-report | 8.21.0-DEV (sys:0.4.90+curl-8.21.0 vendored ssl:OpenSSL/3.6.3) |
+| Cargo SSL self-report | OpenSSL3.6.3,9Jun2026 |
+| Fixed rust-lld file | Physical executable ELF,11880816 bytes; not executed |
+| WASM target directory | Absent; no repair or installation |
+
+The observed linker SHA-256 is
+`120244daa0405182e67b8057e49b553695f9f44f9aff09e885d82c305e32ff61`.
+It is a measured file identity, not an independently authenticated distribution
+artifact or permission to execute it. Library metadata remains self-reported,
+not complete linkage/provenance or advisory clearance. Sysroot equality to the
+physical tool-directory parent was checked; the OS description was omitted.
+
+The same run then passed the existing default SDK and private workspace metadata
+observations and failed the unchanged missing-WASM-target guard at23:31:18Z.
+Later steps were skipped. Identity50694894869 and IDregistry50694894795 passed;
+whole CI remains red and #25 stays draft. Compiler/linker ABI qualification,
+component materialization and actual Worker build/runtime remain unproven.

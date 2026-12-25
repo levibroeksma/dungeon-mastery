@@ -19,14 +19,14 @@ def run_captured(command, *, cwd, env, timeout=120, max_output_bytes=2 * 1024 * 
 
     Output goes to a temporary file to limit memory use. The size cap is checked
     after process exit: it is not a disk quota, process sandbox or containment of
-    descendants. Command selection/environment authorization belong to callers.
+    descendants. Output bounds/decoding take precedence over nonzero exit so an
+    invalid capture cannot count as expected negative execution evidence.
+    Command selection/environment authorization belong to callers.
     """
     try:
         with tempfile.TemporaryFile() as output:
             result = subprocess.run(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                     stdout=output, stderr=output, check=False, timeout=timeout)
-            if result.returncode != 0:
-                raise NativeProcessRejected('exit')
             if output.seek(0, 2) > max_output_bytes:
                 raise NativeProcessRejected('output')
             output.seek(0)
@@ -34,6 +34,8 @@ def run_captured(command, *, cwd, env, timeout=120, max_output_bytes=2 * 1024 * 
             if len(body) > max_output_bytes:
                 raise NativeProcessRejected('output')
             text = body.decode('utf-8', errors='strict')
+            if result.returncode != 0:
+                raise NativeProcessRejected('exit')
             return text.strip() if strip_output else text
     except (OSError, UnicodeError, subprocess.SubprocessError):
         raise NativeProcessRejected('unavailable') from None

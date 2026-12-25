@@ -63,3 +63,22 @@ For immutable PR dependency changes, run `python3 tooling/dependency_changes.py
 --project . --base FULL_BASE_SHA --head FULL_HEAD_SHA`. Read the
 [target/lock procedure](../docs/supply-chain/target-lock-governance.md) for
 input scope, strict failures and the deferred real Worker build proof.
+
+Worker proof in progress: `python3 tooling/worker_preflight.py --rust-bin
+/physical/toolchain/bin` reads existing cargo/rustc and wasm32 target file hashes
+without starting a process or installing missing targets. A successful observation
+is not tool qualification, ABI compatibility or Worker build/runtime proof. See
+[the active specification](../docs/specifications/worker-proof.md). Missing inputs
+block; do not run a build helper that repairs them by downloading packages.
+
+`python3 tooling/rust_component.py` reviews only the fixed official Rust1.100.1
+WASM standard-library gzip component. Fresh literal-bound release/manifest/age
+checks precede artifact acquisition, then exact bytes precede bounded in-memory
+inventory. It cannot extract/install files, start tools or authorize a build.
+See [evidence and open boundaries](../docs/supply-chain/rust-std-component-review.md).
+
+For explicit read-only Cargo candidate research,
+`python3 tooling/cargo_sparse_metadata.py worker 0.9.0` correlates canonical
+sparse-index/API metadata, including v2 features, ranges and target/build/dev
+declarations. It never resolves a graph, invokes Cargo or grants package install
+authority. See [the bounded specification](../docs/specifications/cargo-sparse-metadata.md).

@@ -46,7 +46,93 @@ jobs:
           set -euo pipefail
           cd repository
           python3 tooling/security_review.py --project . --npm-runtime-caret --npm-runtime-peers
-      - name: Verify bounded toolchain setup and block application packages
+      - name: Verify fixed std finding conditions and current official source identities
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repository
+          python3 tooling/rust_std_findings.py
+      - name: Qualify provided Cargo metadata-only resolution with a closed fixture
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          rust_bin="$(dirname "${cargo_bins[0]}")"
+          python3 tooling/cargo_metadata_fixture.py --cargo "${cargo_bins[0]}" --rustc "$rust_bin/rustc"
+      - name: Check actual dependency-free health use case with provided native Rust
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          export PATH="$(dirname "${cargo_bins[0]}"):$PATH"
+          python3 tooling/native_rust.py --project crates/domain
+      - name: Observe provided Rust compiler and linker metadata without installing inputs
+        timeout-minutes: 2
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          rust_bin="$(dirname "${cargo_bins[0]}")"
+          python3 tooling/rust_toolchain_observation.py --cargo "${cargo_bins[0]}" --rustc "$rust_bin/rustc"
+      - name: Observe fixed SDK lock and corroborate every selected metadata record
+        timeout-minutes: 5
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          rust_bin="$(dirname "${cargo_bins[0]}")"
+          python3 tooling/cargo_candidate_graph.py --cargo "${cargo_bins[0]}" --rustc "$rust_bin/rustc"
+      - name: Observe fixed API core workspace metadata before installation
+        timeout-minutes: 5
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          rust_bin="$(dirname "${cargo_bins[0]}")"
+          python3 tooling/cargo_candidate_graph.py --cargo "${cargo_bins[0]}" --rustc "$rust_bin/rustc" --workspace
+      - name: Qualify fixed first-party WASM compile and link in a disposable private target
+        timeout-minutes: 6
+        shell: bash
+        # Metadata uses GH_TOKEN; all compiler/linker processes receive a clean env.
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          rust_bin="$(dirname "${cargo_bins[0]}")"
+          python3 tooling/private_rust_wasm.py --cargo "${cargo_bins[0]}" --rustc "$rust_bin/rustc"
+      - name: Observe provided Rust target files without installing missing inputs
+        shell: bash
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd repository
+          cargo_bins=("$HOME"/.rustup/toolchains/*/bin/cargo)
+          test -x "${cargo_bins[0]}"
+          python3 tooling/worker_preflight.py --rust-bin "$(dirname "${cargo_bins[0]}")"
+      - name: Verify bounded toolchains and dependency-free core setup
         shell: bash
         run: |
           set -euo pipefail

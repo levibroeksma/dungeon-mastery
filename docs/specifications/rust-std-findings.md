@@ -1,5 +1,39 @@
 # Fixed standard-library finding and source-readiness checks
 
+## Reviewed source refresh — 2026-12-25
+
+Actual CI51075035665/job157705140618 stopped at source identities on December22.
+A fresh coordinator invocation reproduced that rejection before this update.
+An independent read-only reviewer compared complete old/current content trees
+and read every added/changed Markdown; the coordinator also read both new posts.
+The literal binding advances from
+`e4f472bdf8bdc5c038ed53dc94f654b3a81d445e` to
+`e46d7dd3a5c08b6da2415cea52cc58fef69b1b10`, observed at official blog commit
+`6e934174a3c3609d740f6322d60edc3f7db57d64` on2026-12-25T23:23:40Z.
+The root recursive tree is nontruncated with1542 entries; recursive content
+entries changed1363→1365 (1289→1291 blobs), with no deletion. All nine fixed std
+blob identities and RustSec record87c118e5fa34e3619983f20cd95ec4d856782ff3
+remain unchanged. Future drift still rejects; no automatic pin refresh exists.
+
+Two added posts under `content/` were read completely:
+
+| Path | Blob SHA | Disposition |
+| --- | --- | --- |
+| Rust-1.101.0.md | 502c56f4db6ab450d0f25a83f519f8e9afc97f73 | New release features/APIs; no new std disclosure/fix condition asserted. Does not qualify or upgrade the fixed1.100.1 candidate. |
+| inside-rust/program-management-2026-fall.md | 94db5ee2b6a9092b7175b205f4fb99b034148121 | Governance/goals/funding roundup; security links refer to already inventoried targeted-account and Miri-cache warnings, not a new std flaw claim. |
+
+Seven modified Markdown files only rename frontmatter team `the Program team`
+to `the Program Management team`; all other text is unchanged:
+`inside-rust/all-hands-2026-retrospective/index.md`,
+`inside-rust/program-management-2026-jul-aug.md` and
+`inside-rust/program-management-update-2026-{02,03,04,05,06}.md`.
+Their two changed ancestor trees are `inside-rust` and its
+`all-hands-2026-retrospective` child. This bounded changed-content review leaves
+the six existing classifications unchanged. The historical lexical ledger is
+still a historical inventory; neither it nor this refresh proves absence of
+other flaws or grants installation/execution permission. The separate expired
+Vue disposition continues to block repository security review.
+
 Internal #25 / draft #83, base fccc531. This implements the six manual std
 classifications as per-finding data and checks freshness of their official
 source identities. It does not install, acquire component artifacts, invoke a

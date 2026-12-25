@@ -14,7 +14,7 @@ from dependency_registry import RejectRedirect
 
 BLOG_URL = 'https://api.github.com/repos/rust-lang/blog.rust-lang.org/git/trees/main?recursive=1'
 RUSTSEC_URL = 'https://api.github.com/repos/RustSec/advisory-db/contents/rust/std/CVE-2018-1000657.md?ref=main'
-CONTENT_SHA = 'e4f472bdf8bdc5c038ed53dc94f654b3a81d445e'
+CONTENT_SHA = 'e46d7dd3a5c08b6da2415cea52cc58fef69b1b10'
 RUSTSEC_SHA = '87c118e5fa34e3619983f20cd95ec4d856782ff3'
 STD_BLOBS = {
     'Security-advisory-for-std.md': '993a8f4c1105711c993b983e4ef508440b5a56ac',
